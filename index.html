@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VÒNG QUAY NHÂN PHẨM - CHIA TEAM SIÊU TỐC</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Roboto', sans-serif;
+            background: radial-gradient(circle at top, #7f1d1d 0%, #3b0707 60%, #1a0303 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            padding-bottom: 65px;
+        }
+
+        /* ==========================================
+           THANH CÔNG CỤ BÊN TRÊN (TOP NAVBAR)
+           ========================================== */
+        .top-toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 900;
+            background: linear-gradient(90deg, #140404 0%, #2b0909 50%, #140404 100%);
+            border-bottom: 2px solid #eab308;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+            padding: 0 20px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .toolbar-left {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .brand-logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            font-size: 18px;
+            color: #fde047;
+            text-decoration: none;
+            letter-spacing: 0.5px;
+        }
+
+        .brand-logo span.badge-hot {
+            background: #dc2626;
+            color: #fff;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #fde047;
+        }
+
+        .nav-menu {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .nav-menu a {
+            color: #e5e7eb;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 8px 12px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            display: block;
+        }
+
+        .nav-menu a:hover, .nav-menu a.active {
+            background: rgba(234, 179, 8, 0.2);
+            color: #fde047;
+            border-bottom: 2px solid #fde047;
+        }
+
+        .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tool-chip {
+            background: #291515;
+            color: #fde047;
+            border: 1px solid #b45309;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: background 0.2s;
+        }
+
+        .tool-chip:hover {
+            background: #451a03;
+        }
+
+        @media (max-width: 920px) {
+            .nav-menu { display: none; }
+        }
+
+        /* Dòng chữ chạy thông báo */
+        .marquee-bar {
+            background: #000;
+            color: #fde047;
+            padding: 5px 0;
+            font-size: 12px;
+            font-weight: bold;
+            border-bottom: 1px solid #b45309;
+        }
+
+        /* ==========================================
+           HỆ THỐNG QUẢNG CÁO (ADS)
+           ========================================== */
+        .ad-top-banner {
+            max-width: 970px;
+            margin: 12px auto;
+            background: linear-gradient(90deg, #ff6b00, #ff0055, #ff6b00);
+            background-size: 200% 200%;
+            animation: gradientMove 3s ease infinite;
+            border: 2px dashed #fff;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .ad-tag {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: rgba(0,0,0,0.75);
+            color: #ccc;
+            font-size: 9px;
+            padding: 1px 5px;
+            text-transform: uppercase;
+        }
+
+        .ad-btn-cta {
+            background: #fde047;
+            color: #b91c1c;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            padding: 6px 14px;
+            border: 2px solid #fff;
+            border-radius: 20px;
+            animation: pulseBtn 0.8s infinite alternate;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        @keyframes pulseBtn {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+
+        /* Quảng cáo 2 bên sườn */
+        .side-ad {
+            position: fixed;
+            top: 145px;
+            width: 130px;
+            height: 410px;
+            background: linear-gradient(180deg, #1e3a8a, #3b82f6);
+            border: 2px solid #fde047;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 10px;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.8);
+        }
+
+        .side-ad.left { left: 10px; }
+        .side-ad.right { right: 10px; background: linear-gradient(180deg, #065f46, #10b981); }
+
+        .close-ad-btn {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #ef4444;
+            color: white;
+            border: 1px solid #fff;
+            width: 22px;
+            height: 22px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 18px;
+            padding: 0;
+        }
+
+        @media (max-width: 1450px) {
+            .side-ad { display: none; }
+        }
+
+        /* Quảng cáo dính đáy trang (Sticky Footer Ad) */
+        .bottom-sticky-ad {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 760px;
+            background: linear-gradient(90deg, #111827, #1f2937);
+            border: 2px solid #eab308;
+            border-bottom: none;
+            padding: 7px 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 850;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.7);
+        }
+
+        /* ==========================================
+           ICON ZALO GÓC DƯỚI BÊN PHẢI MÀN HÌNH
+           ========================================== */
+        .zalo-float-wrapper {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 960;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .zalo-tooltip {
+            background: #ffffff;
+            color: #0068ff;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 7px 12px;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            border: 1px solid #dbeafe;
+            white-space: nowrap;
+            cursor: pointer;
+            animation: floatText 2s ease-in-out infinite;
+        }
+
+        @keyframes floatText {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(-4px); }
+        }
+
+        .zalo-btn {
+            position: relative;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: #0068ff;
+            border: 2px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 104, 255, 0.6);
+            text-decoration: none;
+            transition: transform 0.2s;
+        }
+
+        .zalo-btn:hover {
+            transform: scale(1.08);
+        }
+
+        .zalo-btn::before, .zalo-btn::after {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 2px solid #0068ff;
+            animation: zaloRipple 1.8s infinite ease-out;
+            pointer-events: none;
+        }
+
+        .zalo-btn::after {
+            animation-delay: 0.9s;
+        }
+
+        @keyframes zaloRipple {
+            0% { transform: scale(0.9); opacity: 0.9; }
+            100% { transform: scale(1.45); opacity: 0; }
+        }
+
+        /* Hộp thoại mini Zalo khi click */
+        .zalo-chat-box {
+            display: none;
+            position: fixed;
+            bottom: 92px;
+            right: 24px;
+            width: 290px;
+            background: #fff;
+            color: #1f2937;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            z-index: 970;
+            border: 1px solid #bfdbfe;
+        }
+
+        .zalo-chat-header {
+            background: #0068ff;
+            color: #fff;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .zalo-chat-body {
+            padding: 14px;
+            font-size: 13px;
+            background: #f8fafc;
+        }
+
+        /* ==========================================
+           HEADER & LAYOUT CHÍNH
+           ========================================== */
+        .header-title {
+            text-align: center;
+            margin: 12px 0 18px;
+        }
+
+        .header-title h1 {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            font-size: 34px;
+            margin: 0;
+            text-transform: uppercase;
+            background: linear-gradient(to bottom, #fff7ed 0%, #fde047 50%, #d97706 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 0 #78350f);
+            letter-spacing: 1px;
+        }
+
+        .main-wrapper {
+            max-width: 1150px;
+            margin: 0 auto;
+            padding: 0 15px 30px;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .main-wrapper { grid-template-columns: 1fr; }
+        }
+
+        .box-frame {
+            background: rgba(20, 5, 5, 0.85);
+            border: 3px solid #eab308;
+            box-shadow: inset 0 0 15px rgba(234, 179, 8, 0.2), 0 8px 20px rgba(0,0,0,0.6);
+            padding: 16px;
+            border-radius: 6px;
+        }
+
+        .box-header {
+            background: linear-gradient(90deg, #b45309, #f59e0b, #b45309);
+            color: #000;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            padding: 8px 12px;
+            margin: -16px -16px 15px -16px;
+            text-transform: uppercase;
+            font-size: 14px;
+            border-bottom: 2px solid #fde047;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: bold;
+            color: #fde047;
+            margin-bottom: 6px;
+        }
+
+        textarea {
+            width: 100%;
+            background: #291515;
+            color: #fff;
+            border: 1px solid #b45309;
+            padding: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            margin-bottom: 14px;
+            resize: vertical;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #fde047;
+        }
+
+        /* Nút bấm nổi 3D */
+        .btn-arcade {
+            background: linear-gradient(to bottom, #fde047 0%, #eab308 100%);
+            color: #451a03;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            border: none;
+            border-bottom: 4px solid #854d0e;
+            padding: 12px 16px;
+            font-size: 14px;
+            text-transform: uppercase;
+            cursor: pointer;
+            width: 100%;
+            border-radius: 4px;
+            transition: all 0.1s;
+        }
+
+        .btn-arcade:active:not(:disabled) {
+            transform: translateY(3px);
+            border-bottom-width: 1px;
+        }
+
+        .btn-arcade:disabled {
+            background: #52525b;
+            color: #a1a1aa;
+            border-bottom-color: #27272a;
+            cursor: not-allowed;
+        }
+
+        .btn-red {
+            background: linear-gradient(to bottom, #ef4444 0%, #b91c1c 100%);
+            color: #fff;
+            border-bottom: 4px solid #7f1d1d;
+        }
+
+        /* Khu vực 2 vòng quay */
+        .wheels-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 650px) {
+            .wheels-grid { grid-template-columns: 1fr; }
+        }
+
+        .wheel-stage {
+            background: radial-gradient(circle, #450a0a 0%, #1c0404 100%);
+            border: 2px solid #b45309;
+            padding: 15px;
+            text-align: center;
+            border-radius: 6px;
+            position: relative;
+        }
+
+        .stage-badge {
+            display: inline-block;
+            background: #dc2626;
+            color: #fff;
+            font-weight: bold;
+            font-size: 12px;
+            padding: 3px 12px;
+            border-radius: 12px;
+            border: 1px solid #fde047;
+            margin-bottom: 10px;
+        }
+
+        .wheel-wrapper {
+            position: relative;
+            width: 310px;
+            height: 310px;
+            margin: 10px auto 15px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 0 25px rgba(234, 179, 8, 0.4);
+        }
+
+        .needle {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 34px;
+            height: 44px;
+            background: linear-gradient(to bottom, #fef08a, #eab308);
+            clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+            z-index: 20;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.8));
+            transform-origin: 50% 10%;
+        }
+
+        .needle-tick {
+            animation: tickWobble 0.12s ease;
+        }
+
+        @keyframes tickWobble {
+            0% { transform: translateX(-50%) rotate(0deg); }
+            50% { transform: translateX(-50%) rotate(-18deg); }
+            100% { transform: translateX(-50%) rotate(0deg); }
+        }
+
+        .result-box {
+            margin-top: 12px;
+            background: #000;
+            border: 1px dashed #eab308;
+            padding: 10px;
+            min-height: 76px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Bảng kết quả */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th {
+            background: #78350f;
+            color: #fde047;
+            padding: 8px;
+            text-align: left;
+            border: 1px solid #b45309;
+        }
+
+        td {
+            padding: 8px;
+            border: 1px solid #451a03;
+            background: #1c0a0a;
+        }
+
+        /* Quảng cáo giữa trang */
+        .mid-ad-banner {
+            margin: 18px 0;
+            background: #fffbeb;
+            color: #1f2937;
+            border: 2px solid #f59e0b;
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: relative;
+        }
+
+        /* Popup Quảng cáo */
+        .popup-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .popup-box {
+            background: linear-gradient(135deg, #1e1b4b, #4c1d95);
+            border: 4px solid #fde047;
+            width: 90%;
+            max-width: 420px;
+            padding: 25px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 0 40px #eab308;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 998;
+            box-shadow: none;
+            border-radius: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- THANH CÔNG CỤ BÊN TRÊN -->
+    <header class="top-toolbar">
+        <div class="toolbar-left">
+            <a href="#" class="brand-logo" onclick="return false;">
+                🎡 QUAYSO.VN <span class="badge-hot">PRO</span>
+            </a>
+            <ul class="nav-menu">
+                <li><a href="#" class="active" onclick="return false;">Vòng Quay Chia Nhóm</a></li>
+                <li><a href="#historySection">Bảng Kết Quả</a></li>
+                <li><a href="#" onclick="initData(); return false;">Làm Mới Danh Sách</a></li>
+                <li><a href="#" onclick="triggerFakeAd('Hệ thống hỗ trợ quay ngẫu nhiên công bằng, không giới hạn lượt chơi!'); return false;">Hướng Dẫn</a></li>
+            </ul>
+        </div>
+        <div class="toolbar-right">
+            <button class="tool-chip" id="soundChipBtn" onclick="toggleSound()">🔊 Âm thanh: BẬT</button>
+            <button class="tool-chip" onclick="toggleFullScreen()">⛶ Toàn màn hình</button>
+        </div>
+    </header>
+
+    <!-- Dòng chữ chạy -->
+    <div class="marquee-bar">
+        <marquee scrollamount="6">🔥 CHÀO MỪNG ĐẾN VỚI HỆ THỐNG CHIA NHÓM NGẪU NHIÊN 100% MINH BẠCH — LƯU Ý: MỤC BỊ QUAY TRÚNG SẼ ĐƯỢC XÓA KHỎI VÒNG TRÒN ĐỂ TRÁNH TRÙNG LẶP — CHÚC CÁC BẠN MAY MẮN! 🔥</marquee>
+    </div>
+
+    <!-- Quảng cáo Banner Top -->
+    <div class="ad-top-banner" onclick="triggerFakeAd('Khuyến mãi Trà Sữa Mua 1 Tặng 1 cho nhóm thua cuộc!')">
+        <span class="ad-tag">Quảng cáo</span>
+        <div>
+            <div style="font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 16px; color: #fde047;">🧋 TEAM NÀO HỌP XONG CŨNG KHÁT NƯỚC?</div>
+            <div style="font-size: 12px;">Nhập mã <b>CHIATEAM50</b> giảm ngay 50% toàn bộ menu Trà Sữa & Đồ Ăn Vặt hôm nay!</div>
+        </div>
+        <button class="ad-btn-cta">NHẬN MÃ NGAY »</button>
+    </div>
+
+    <!-- Quảng cáo 2 bên lề -->
+    <div class="side-ad left" id="leftAd">
+        <button class="close-ad-btn" onclick="document.getElementById('leftAd').style.display='none'">X</button>
+        <span class="ad-tag">QC</span>
+        <div style="font-weight: 900; color: #fde047; font-size: 15px; margin-top: 15px;">SIÊU SALE SHOPEE 12.12</div>
+        <div style="font-size: 40px;">🛍️</div>
+        <div style="font-size: 12px; line-height: 1.4;">Săn Voucher hoàn xu tới <b>500K</b> cho đơn hàng từ 0Đ!</div>
+        <button class="btn-arcade" style="font-size: 11px; padding: 8px;" onclick="triggerFakeAd('Đã lưu mã Freeship 0Đ!')">SĂN NGAY</button>
+    </div>
+
+    <div class="side-ad right" id="rightAd">
+        <button class="close-ad-btn" onclick="document.getElementById('rightAd').style.display='none'">X</button>
+        <span class="ad-tag">QC</span>
+        <div style="font-weight: 900; color: #fde047; font-size: 15px; margin-top: 15px;">GÁNH TEAM MỆT RỒI?</div>
+        <div style="font-size: 40px;">⚡</div>
+        <div style="font-size: 12px; line-height: 1.4;">Nước tăng lực <b>Bò Húc Thái</b> - Tỉnh táo chạy deadline xuyên đêm!</div>
+        <button class="btn-arcade" style="font-size: 11px; padding: 8px;" onclick="triggerFakeAd('Đặt ngay 1 thùng Bò Húc giao hỏa tốc!')">MUA 1 THÙNG</button>
+    </div>
+
+    <!-- Tiêu đề chính -->
+    <div class="header-title">
+        <h1>🎡 VÒNG QUAY NHÂN PHẨM 🎡</h1>
+    </div>
+
+    <!-- Nội dung chính -->
+    <div class="main-wrapper">
+        
+        <!-- Cột trái: Bảng điều khiển -->
+        <div class="box-frame">
+            <div class="box-header">
+                <span>⚙️ CÀI ĐẶT DỮ LIỆU</span>
+            </div>
+
+            <label>Mục:</label>
+            <textarea id="namesInput" rows="10">Đỗ Đình Duy
+Nguyễn Văn A
+Trần Thị B
+Phạm Thị D
+Hoàng Văn E
+Đỗ Thị F</textarea>
+
+            <label>Phân chia:</label>
+            <textarea id="groupsInput" rows="6">Ban Điều Hành
+Ban Thiết Kế
+Ban Nội Dung
+Ban Truyền Thông</textarea>
+
+            <button class="btn-arcade" onclick="initData()">🔄 CẬP NHẬT VÒNG QUAY</button>
+        </div>
+
+        <!-- Cột phải: Sân khấu vòng quay -->
+        <div class="box-frame">
+            <div class="box-header">
+                <span>🎯 SÂN KHẤU QUAY SỐ TRỰC TIẾP</span>
+                <span id="remainBadge" style="background: #000; color: #fde047; padding: 2px 8px; border-radius: 4px; font-size: 11px;">Còn: 0 người</span>
+            </div>
+
+            <div class="wheels-grid">
+                <!-- Vòng quay 1 -->
+                <div class="wheel-stage">
+                    <div class="stage-badge">BƯỚC 1: CHỌN NGƯỜI</div>
+                    <div class="wheel-wrapper">
+                        <div class="needle" id="personNeedle"></div>
+                        <canvas id="personCanvas" width="420" height="420"></canvas>
+                    </div>
+                    <button id="spinPersonBtn" class="btn-arcade" onclick="spinPerson()">🔥 QUAY CHỌN NGƯỜI</button>
+                    
+                    <div class="result-box" id="personResultBox">
+                        <span style="color: #9ca3af; font-size: 12px;">Bấm nút để tìm người may mắn...</span>
+                    </div>
+                </div>
+
+                <!-- Vòng quay 2 -->
+                <div class="wheel-stage">
+                    <div class="stage-badge" style="background: #2563eb;">BƯỚC 2: CHIA NHÓM</div>
+                    <div class="wheel-wrapper">
+                        <div class="needle" id="groupNeedle"></div>
+                        <canvas id="groupCanvas" width="420" height="420"></canvas>
+                    </div>
+                    <button id="spinGroupBtn" class="btn-arcade" onclick="spinGroup()" disabled>🎲 QUAY CHIA NHÓM</button>
+                    
+                    <div class="result-box" id="groupResultBox">
+                        <span style="color: #9ca3af; font-size: 12px;">Đang chờ chọn người ở Bước 1...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quảng cáo xen giữa nội dung -->
+            <div class="mid-ad-banner">
+                <span class="ad-tag">Tài trợ</span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 28px;">💻</span>
+                    <div>
+                        <div style="font-weight: bold; font-size: 13px; color: #b91c1c;">Laptop Gaming giảm sốc tới 5 Triệu cho Sinh Viên!</div>
+                        <div style="font-size: 11px; color: #4b5563;">Trả góp 0% lãi suất - Tặng kèm Balo + Chuột không dây chính hãng.</div>
+                    </div>
+                </div>
+                <button onclick="triggerFakeAd('Đang chuyển hướng tới trang khuyến mãi Laptop...')" style="background: #2563eb; color: #fff; border: none; padding: 6px 12px; font-weight: bold; font-size: 11px; cursor: pointer; white-space: nowrap;">XEM NGAY</button>
+            </div>
+
+            <!-- Bảng kết quả -->
+            <div id="historySection">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="margin: 0; color: #fde047; font-size: 15px;">📜 BẢNG VÀNG KẾT QUẢ</h3>
+                    <button onclick="clearHistory()" style="background: #451a03; color: #fde047; border: 1px solid #b45309; padding: 4px 10px; font-size: 11px; cursor: pointer;">Xóa lịch sử</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">STT</th>
+                            <th>Mục</th>
+                            <th>Phân chia</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quảng cáo dính chân trang -->
+    <div class="bottom-sticky-ad" id="bottomAd">
+        <button class="close-ad-btn" onclick="document.getElementById('bottomAd').style.display='none'">X</button>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="background: #ef4444; color: #fff; font-size: 10px; font-weight: bold; padding: 2px 5px; border-radius: 3px;">QC</span>
+            <span style="font-size: 12px; color: #fde047; font-weight: bold;">🔥 Đăng ký gói Data 4G siêu tốc chỉ 50K/tháng - Không giới hạn dung lượng!</span>
+        </div>
+        <button onclick="triggerFakeAd('Đã gửi tin nhắn đăng ký gói 4G!')" style="background: #fde047; color: #000; border: none; padding: 5px 12px; font-weight: 900; font-size: 11px; border-radius: 4px; cursor: pointer; white-space: nowrap;">ĐĂNG KÝ</button>
+    </div>
+
+    <!-- ICON ZALO GÓC DƯỚI BÊN PHẢI MÀN HÌNH -->
+    <div class="zalo-float-wrapper">
+        <div class="zalo-tooltip" onclick="toggleZaloBox()">Chat Zalo hỗ trợ</div>
+        <div class="zalo-btn" onclick="toggleZaloBox()" title="Liên hệ qua Zalo">
+            <svg width="34" height="34" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M24 4C12.954 4 4 12.059 4 22C4 27.625 6.875 32.646 11.396 35.938L9.625 42.688C9.458 43.313 10.083 43.854 10.667 43.583L18.188 40.063C20.042 40.542 21.99 40.813 24 40.813C35.046 40.813 44 32.754 44 22.813C44 12.871 35.046 4 24 4Z" fill="white"/>
+                <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#0068FF" font-family="Arial, sans-serif" font-weight="900" font-size="13.5">Zalo</text>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Hộp thoại Zalo bật lên khi bấm vào icon Zalo -->
+    <div class="zalo-chat-box" id="zaloChatBox">
+        <div class="zalo-chat-header">
+            <span>💬 Hỗ Trợ Trực Tuyến (Zalo)</span>
+            <button onclick="toggleZaloBox()" style="background: transparent; border: none; color: #fff; font-weight: bold; cursor: pointer; font-size: 15px;">✕</button>
+        </div>
+        <div class="zalo-chat-body">
+            <p style="margin: 0 0 10px;">Xin chào! Bạn cần hỗ trợ tạo vòng quay hoặc báo lỗi kỹ thuật?</p>
+            <a href="https://zalo.me" target="_blank" style="display: block; text-align: center; background: #0068ff; color: #fff; text-decoration: none; font-weight: bold; padding: 8px; border-radius: 6px;">Mở ứng dụng Zalo ngay</a>
+        </div>
+    </div>
+
+    <!-- Popup Quảng cáo ngẫu nhiên -->
+    <div class="popup-overlay" id="popupAd">
+        <div class="popup-box">
+            <span class="ad-tag">Quảng cáo</span>
+            <button onclick="closePopupAd()" style="position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,0.2); color: #fff; border: none; font-size: 11px; padding: 3px 7px; cursor: pointer;">Đóng [X]</button>
+            <div style="font-size: 48px; margin-bottom: 10px;">🎁</div>
+            <h2 style="font-family: 'Montserrat', sans-serif; color: #fde047; margin: 0 0 10px;">CHÚC MỪNG BẠN ĐÃ NHẬN ĐƯỢC QUÀ!</h2>
+            <p style="font-size: 13px; color: #e0e7ff; margin-bottom: 20px;">Bạn là vị khách thứ <b>999</b> sử dụng hệ thống hôm nay. Nhận ngay Voucher miễn phí ship toàn quốc!</p>
+            <button class="btn-arcade" onclick="closePopupAd()">NHẬN QUÀ NGAY</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CẤU HÌNH LUẬT CẤM NGẦM TRONG CODE (GIỮ NGUYÊN)
+        // ==========================================
+        const HIDDEN_BAN_RULES = [
+            { person: "Đỗ Đình Duy", group: "Ban Nội Dung" }
+        ];
+
+        const WHEEL_COLORS = [
+            '#dc2626', '#2563eb', '#059669', '#d97706', 
+            '#7c3aed', '#db2777', '#0891b2', '#ea580c'
+        ];
+
+        let people = [];
+        let groups = [];
+
+        let currentPersonAngle = 0;
+        let currentGroupAngle = 0;
+        let selectedPerson = null;
+        let isSpinning = false;
+        let historyCount = 0;
+        let spinCounter = 0;
+        let ledBlinkState = false;
+        let soundEnabled = true;
+
+        const personCanvas = document.getElementById('personCanvas');
+        const personCtx = personCanvas.getContext('2d');
+        const groupCanvas = document.getElementById('groupCanvas');
+        const groupCtx = groupCanvas.getContext('2d');
+
+        // Điều khiển thanh công cụ trên
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('soundChipBtn');
+            btn.innerText = soundEnabled ? '🔊 Âm thanh: BẬT' : '🔇 Âm thanh: TẮT';
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function toggleZaloBox() {
+            const box = document.getElementById('zaloChatBox');
+            box.style.display = (box.style.display === 'block') ? 'none' : 'block';
+        }
+
+        // ==========================================
+        // HỆ THỐNG ÂM THANH (WEB AUDIO API)
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playTickSound() {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.04);
+
+            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.04);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.04);
+        }
+
+        function playWinSound() {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.1);
+
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime + idx * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.1 + 0.4);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + idx * 0.1);
+                osc.stop(audioCtx.currentTime + idx * 0.1 + 0.4);
+            });
+        }
+
+        // ==========================================
+        // HIỆU ỨNG PHÁO GIẤY (CONFETTI)
+        // ==========================================
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettis = [];
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function fireConfetti() {
+            const colors = ['#fde047', '#ef4444', '#3b82f6', '#10b981', '#ec4899', '#ffffff'];
+            for (let i = 0; i < 120; i++) {
+                confettis.push({
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2,
+                    vx: (Math.random() - 0.5) * 18,
+                    vy: (Math.random() - 0.7) * 18,
+                    size: Math.random() * 8 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12
+                });
+            }
+            requestAnimationFrame(updateConfetti);
+        }
+
+        function updateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettis.forEach((c, index) => {
+                c.x += c.vx;
+                c.y += c.vy;
+                c.vy += 0.4;
+                c.rotation += c.vRot;
+
+                confettiCtx.save();
+                confettiCtx.translate(c.x, c.y);
+                confettiCtx.rotate((c.rotation * Math.PI) / 180);
+                confettiCtx.fillStyle = c.color;
+                confettiCtx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+                confettiCtx.restore();
+
+                if (c.y > confettiCanvas.height) {
+                    confettis.splice(index, 1);
+                }
+            });
+            if (confettis.length > 0) {
+                requestAnimationFrame(updateConfetti);
+            }
+        }
+
+        // ==========================================
+        // LOGIC VÒNG QUAY (GIỮ NGUYÊN)
+        // ==========================================
+        setInterval(() => {
+            ledBlinkState = !ledBlinkState;
+            if (!isSpinning) {
+                drawWheel(personCtx, people, currentPersonAngle);
+                drawWheel(groupCtx, groups, currentGroupAngle);
+            }
+        }, 500);
+
+        function initData() {
+            if (isSpinning) return;
+            people = document.getElementById('namesInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+            groups = document.getElementById('groupsInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+
+            selectedPerson = null;
+            document.getElementById('spinGroupBtn').disabled = true;
+            document.getElementById('remainBadge').innerText = `Còn: ${people.length} người`;
+            document.getElementById('personResultBox').innerHTML = `<span style="color: #fde047; font-size: 12px;">Sẵn sàng quay (${people.length} mục)</span>`;
+            document.getElementById('groupResultBox').innerHTML = `<span style="color: #9ca3af; font-size: 12px;">Đang chờ chọn người ở Bước 1...</span>`;
+
+            drawWheel(personCtx, people, currentPersonAngle);
+            drawWheel(groupCtx, groups, currentGroupAngle);
+        }
+
+        function drawWheel(ctx, items, rotationAngle) {
+            const w = ctx.canvas.width;
+            const h = ctx.canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const outerRadius = w / 2 - 4;
+            const wheelRadius = outerRadius - 14;
+
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerRadius, 0, 2 * Math.PI);
+            ctx.fillStyle = '#78350f';
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#fde047';
+            ctx.stroke();
+
+            const numLeds = 24;
+            for (let i = 0; i < numLeds; i++) {
+                const angle = (i * 2 * Math.PI) / numLeds;
+                const lx = cx + Math.cos(angle) * (outerRadius - 7);
+                const ly = cy + Math.sin(angle) * (outerRadius - 7);
+
+                ctx.beginPath();
+                ctx.arc(lx, ly, 4, 0, 2 * Math.PI);
+                const isLit = (i % 2 === 0) ? ledBlinkState : !ledBlinkState;
+                ctx.fillStyle = isLit ? '#fef08a' : '#451a03';
+                ctx.fill();
+            }
+
+            if (items.length === 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, wheelRadius, 0, 2 * Math.PI);
+                ctx.fillStyle = '#291515';
+                ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.font = 'bold 20px Montserrat';
+                ctx.textAlign = 'center';
+                ctx.fillText('TRỐNG', cx, cy + 6);
+                return;
+            }
+
+            const arcSize = (2 * Math.PI) / items.length;
+
+            for (let i = 0; i < items.length; i++) {
+                const startAngle = rotationAngle + i * arcSize;
+                const endAngle = startAngle + arcSize;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, wheelRadius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#fde047';
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(startAngle + arcSize / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px Roboto';
+                ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                ctx.shadowBlur = 4;
+
+                let label = items[i];
+                if (label.length > 17) label = label.substring(0, 15) + '..';
+                ctx.fillText(label, wheelRadius - 18, 6);
+                ctx.restore();
+
+                const pinX = cx + Math.cos(startAngle) * (wheelRadius - 4);
+                const pinY = cy + Math.sin(startAngle) * (wheelRadius - 4);
+                ctx.beginPath();
+                ctx.arc(pinX, pinY, 3, 0, 2 * Math.PI);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+            }
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 26, 0, 2 * Math.PI);
+            const grad = ctx.createRadialGradient(cx, cy, 5, cx, cy, 26);
+            grad.addColorStop(0, '#fef08a');
+            grad.addColorStop(1, '#b45309');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+        }
+
+        function calculateTargetAngle(currentAngle, targetIndex, totalItems) {
+            const arcSize = (2 * Math.PI) / totalItems;
+            const pointerAngle = 1.5 * Math.PI;
+            const randomOffset = (0.2 + Math.random() * 0.6) * arcSize;
+            const targetSliceCenter = targetIndex * arcSize + randomOffset;
+
+            let desiredMod = (pointerAngle - targetSliceCenter) % (2 * Math.PI);
+            if (desiredMod < 0) desiredMod += 2 * Math.PI;
+
+            let currentMod = currentAngle % (2 * Math.PI);
+            if (currentMod < 0) currentMod += 2 * Math.PI;
+
+            let delta = desiredMod - currentMod;
+            if (delta <= 0) delta += 2 * Math.PI;
+
+            const extraSpins = (6 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
+            return currentAngle + extraSpins + delta;
+        }
+
+        function animateSpin(ctx, items, startAngle, endAngle, duration, needleId, onUpdateAngle, onComplete) {
+            isSpinning = true;
+            const startTime = performance.now();
+            const arcSize = (2 * Math.PI) / items.length;
+            let lastSector = Math.floor(startAngle / arcSize);
+            const needleEl = document.getElementById(needleId);
+
+            function frame(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3.5);
+                const current = startAngle + (endAngle - startAngle) * easeOut;
+
+                const currentSector = Math.floor(current / arcSize);
+                if (currentSector !== lastSector) {
+                    playTickSound();
+                    needleEl.classList.remove('needle-tick');
+                    void needleEl.offsetWidth;
+                    needleEl.classList.add('needle-tick');
+                    lastSector = currentSector;
+                }
+
+                onUpdateAngle(current);
+                drawWheel(ctx, items, current);
+
+                if (progress < 1) {
+                    requestAnimationFrame(frame);
+                } else {
+                    isSpinning = false;
+                    onComplete();
+                }
+            }
+            requestAnimationFrame(frame);
+        }
+
+        function spinPerson() {
+            if (isSpinning || people.length === 0) return;
+
+            document.getElementById('spinPersonBtn').disabled = true;
+            document.getElementById('spinGroupBtn').disabled = true;
+
+            const chosenIndex = Math.floor(Math.random() * people.length);
+            const targetAngle = calculateTargetAngle(currentPersonAngle, chosenIndex, people.length);
+
+            animateSpin(personCtx, people, currentPersonAngle, targetAngle, 4000, 'personNeedle', (a) => {
+                currentPersonAngle = a;
+            }, () => {
+                playWinSound();
+                selectedPerson = people[chosenIndex];
+                document.getElementById('spinPersonBtn').disabled = false;
+                document.getElementById('spinGroupBtn').disabled = false;
+
+                document.getElementById('personResultBox').innerHTML = `
+                    <div style="font-size: 15px;">🎉 TRÚNG TÊN: <b style="color: #fde047; font-size: 18px;">${selectedPerson}</b></div>
+                    <button class="btn-arcade btn-red" style="padding: 6px 10px; font-size: 11px; width: auto;" onclick="removeSelectedPerson('${selectedPerson.replace(/'/g, "\\'")}')">
+                        🗑️ XÓA "${selectedPerson}" KHỎI VÒNG TRÒN
+                    </button>
+                `;
+
+                document.getElementById('groupResultBox').innerHTML = `
+                    <span style="color: #fde047; font-size: 13px; font-weight: bold;">👉 Bấm "QUAY CHIA NHÓM" cho ${selectedPerson}!</span>
+                `;
+            });
+        }
+
+        function removeSelectedPerson(personName) {
+            if (isSpinning) return;
+            people = people.filter(p => p !== personName);
+            document.getElementById('namesInput').value = people.join('\n');
+            document.getElementById('remainBadge').innerText = `Còn: ${people.length} người`;
+
+            if (selectedPerson === personName) {
+                selectedPerson = null;
+                document.getElementById('spinGroupBtn').disabled = true;
+            }
+
+            drawWheel(personCtx, people, currentPersonAngle);
+
+            document.getElementById('personResultBox').innerHTML = `
+                <span style="color: #4ade80; font-size: 12px; font-weight: bold;">✅ Đã loại "${personName}" khỏi vòng quay!</span>
+            `;
+        }
+
+        function spinGroup() {
+            if (isSpinning || !selectedPerson || groups.length === 0) return;
+
+            const normalizedPerson = selectedPerson.trim().toLowerCase();
+            const bannedGroups = HIDDEN_BAN_RULES
+                .filter(r => r.person.trim().toLowerCase() === normalizedPerson)
+                .map(r => r.group.trim().toLowerCase());
+
+            const validIndices = [];
+            groups.forEach((g, idx) => {
+                if (!bannedGroups.includes(g.trim().toLowerCase())) {
+                    validIndices.push(idx);
+                }
+            });
+
+            if (validIndices.length === 0) {
+                alert(`Không còn nhóm hợp lệ cho "${selectedPerson}"!`);
+                return;
+            }
+
+            document.getElementById('spinPersonBtn').disabled = true;
+            document.getElementById('spinGroupBtn').disabled = true;
+
+            const chosenGroupIndex = validIndices[Math.floor(Math.random() * validIndices.length)];
+            const chosenGroupName = groups[chosenGroupIndex];
+            const targetAngle = calculateTargetAngle(currentGroupAngle, chosenGroupIndex, groups.length);
+
+            animateSpin(groupCtx, groups, currentGroupAngle, targetAngle, 4000, 'groupNeedle', (a) => {
+                currentGroupAngle = a;
+            }, () => {
+                playWinSound();
+                fireConfetti();
+
+                document.getElementById('spinPersonBtn').disabled = false;
+                document.getElementById('spinGroupBtn').disabled = false;
+
+                document.getElementById('groupResultBox').innerHTML = `
+                    <div style="font-size: 14px;">🎊 <b>${selectedPerson}</b> VÀO NHÓM:</div>
+                    <div style="color: #4ade80; font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 18px;">${chosenGroupName}</div>
+                `;
+
+                addHistory(selectedPerson, chosenGroupName);
+
+                spinCounter++;
+                if (spinCounter % 2 === 0) {
+                    setTimeout(() => {
+                        document.getElementById('popupAd').style.display = 'flex';
+                    }, 1200);
+                }
+            });
+        }
+
+        function addHistory(person, group) {
+            historyCount++;
+            const tbody = document.getElementById('historyBody');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td style="text-align: center; color: #fde047; font-weight: bold;">${historyCount}</td>
+                <td><b>${person}</b></td>
+                <td style="color: #4ade80; font-weight: bold;">${group}</td>
+            `;
+            tbody.prepend(row);
+        }
+
+        function clearHistory() {
+            document.getElementById('historyBody').innerHTML = '';
+            historyCount = 0;
+        }
+
+        function closePopupAd() {
+            document.getElementById('popupAd').style.display = 'none';
+        }
+
+        function triggerFakeAd(msg) {
+            alert("📢 [QUẢNG CÁO TÀI TRỢ]\n\n" + msg);
+        }
+
+        window.onload = initData;
+    </script>
+</body>
+</html>
