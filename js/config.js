@@ -47,7 +47,7 @@ const FB_TYPE_META = {
 
 // Dán DUY NHẤT 1 URL Google Apps Script Web App (triển khai bằng tài khoản Gmail của bạn)
 // Toàn bộ Feedback (Báo lỗi / Bổ sung) & Email nhắc đóng tiền, trực nhật sẽ chạy qua tài khoản Gmail này
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzVD-VyBziF9NPkWo_BXPoxfTD49VDNS9EvP-lQ_0O4zRK-te_9iyQ_Lx5XR4PaWhB7Lw/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyAdy1fLhHLDCqxcdvmuGpdXN22804MGYagiRhm-joNQZPspYfKUbAtleMZxVTtPyDXxA/exec';
 
 // Cấu hình Chủ sở hữu nhận Feedback riêng tư (điền trước khi gửi web cho người khác dùng)
 const FEEDBACK_OWNER_CONFIG = {
