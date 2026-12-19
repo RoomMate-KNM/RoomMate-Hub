@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoomMate Hub – Quản Lý Quỹ Phòng, Đi Chơi & Trực Nhật AI</title>
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/logo.jpg" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: 'var(--brand-50)',
+              100: 'var(--brand-100)',
+              200: 'var(--brand-200)',
+              500: 'var(--brand-500)',
+              600: 'var(--brand-600)',
+              700: 'var(--brand-700)',
+              800: 'var(--brand-800)',
+              900: 'var(--brand-900)'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/motion.css" />
+</head>
+<body class="min-h-screen antialiased auth-locked">
+  <!-- AUTH SCREEN (Shown when not logged in) -->
+  <div id="authScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-emerald-50 via-white to-slate-100 flex items-start sm:items-center justify-center p-3 sm:p-4 py-6 overflow-y-auto">
+    <div class="w-full max-w-md card auth-card p-6 sm:p-7 my-auto">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="brand-logo-wrap w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+          <img src="assets/logo.jpg" alt="RoomMate Hub Logo" class="w-full h-full object-contain p-0.5" />
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold text-slate-900 leading-tight">RoomMate Hub</h1>
+          <p class="text-xs text-slate-500">Quỹ phòng • Chia tiền đi chơi • Trực nhật AI</p>
+        </div>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 mb-5" id="authTabs">
+        <button type="button" data-auth-mode="login" class="auth-tab-btn py-2 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm">Đăng nhập</button>
+        <button type="button" data-auth-mode="register" class="auth-tab-btn py-2 rounded-lg text-xs font-semibold transition text-slate-500">Tạo tài khoản</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại</label>
+          <input id="loginPhone" type="tel" required placeholder="Nhập số điện thoại" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu</label>
+          <div class="pw-field-wrap">
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="loginPassword" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-end text-xs">
+          <button type="button" id="openForgotBtn" class="font-semibold text-brand-700 hover:underline">Quên mật khẩu?</button>
+        </div>
+        <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold shadow-sm">Đăng nhập vào ứng dụng</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="hidden space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Họ và tên (tự hiển thị khi vào nhóm)</label>
+          <input id="regName" type="text" required placeholder="Nhập họ và tên của bạn" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại</label>
+          <input id="regPhone" type="tel" required placeholder="VD: 09xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu</label>
+            <div class="pw-field-wrap">
+              <input id="regPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="VD: MatKhau@123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="regPassword" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Xác nhận mật khẩu</label>
+            <div class="pw-field-wrap">
+              <input id="regConfirm" type="password" required minlength="6" autocomplete="new-password" placeholder="Nhập lại mật khẩu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="regConfirm" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="pwRulesBox" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-[11px]">
+          <div class="flex items-center justify-between gap-2">
+            <p class="font-semibold text-slate-600">Độ mạnh & yêu cầu bảo mật:</p>
+            <span id="pwStrengthLabel" class="text-[11px] font-semibold text-slate-400">Chưa nhập</span>
+          </div>
+          <div class="pw-strength-track">
+            <div id="pwStrengthFill" class="pw-strength-fill"></div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span id="pwRuleLen" class="pw-rule">○ Ít nhất 6 ký tự</span>
+            <span id="pwRuleUpper" class="pw-rule">○ Có chữ viết hoa (A-Z)</span>
+            <span id="pwRuleSpecial" class="pw-rule">○ Có ký tự đặc biệt (!@#$...)</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email (tùy chọn)</label>
+          <input id="regEmail" type="email" placeholder="example@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold shadow-sm">Tạo tài khoản & Bắt đầu</button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <div id="forgotFormWrap" class="hidden space-y-3.5">
+        <div class="flex items-center gap-2 text-slate-800">
+          <button type="button" id="backToLoginBtn" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+          <h2 class="text-sm font-bold">Khôi phục mật khẩu</h2>
+        </div>
+        <div id="forgotStep1" class="space-y-3">
+          <p class="text-xs text-slate-500">Nhập số điện thoại đã đăng ký để nhận mã xác nhận (OTP giả lập ngay trên trình duyệt).</p>
+          <input id="forgotPhone" type="tel" placeholder="Nhập số điện thoại" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <button type="button" id="sendOtpBtn" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold">Gửi mã OTP khôi phục</button>
+        </div>
+        <form id="forgotStep2" class="hidden space-y-3">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+            Mã OTP xác nhận của bạn là: <strong id="demoOtpValue" class="text-sm tracking-widest">000000</strong>
+          </div>
+          <input id="forgotOtpInput" type="text" required placeholder="Nhập mã OTP 6 số" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <div class="pw-field-wrap">
+            <input id="forgotNewPass" type="password" required minlength="6" autocomplete="new-password" placeholder="Mật khẩu mới (≥6 ký tự, chữ hoa & ký tự đặc biệt)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="forgotNewPass" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold">Đặt lại mật khẩu</button>
+        </form>
+      </div>
+
+      <div id="authInviteNotice" class="hidden mt-4 p-3 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-800"></div>
+
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="lg:flex min-h-screen" id="appShell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar-shell hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-slate-200/80 z-30">
+      <div class="flex items-center gap-3 px-5 py-5 border-b border-slate-100">
+        <div class="brand-logo-wrap w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+          <img src="assets/logo.jpg" alt="RoomMate Hub Logo" class="w-full h-full object-contain p-0.5" />
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold text-slate-900 leading-tight truncate">RoomMate Hub</h1>
+          <p class="text-xs text-slate-500 truncate">Quỹ phòng & Đi chơi AI</p>
+        </div>
+      </div>
+      <nav class="flex-1 px-3 py-4 space-y-1" id="desktopNav">
+        <button data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tổng quan
+        </button>
+        <button data-tab="fund" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="wallet" class="w-4 h-4"></i> Quỹ phòng & Note
+        </button>
+        <button data-tab="trips" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="compass" class="w-4 h-4"></i> Chia tiền đi chơi
+        </button>
+        <button data-tab="chores" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Lịch trực nhật
+        </button>
+        <button data-tab="ai" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Trợ lý AI
+        </button>
+        <button data-tab="zalo" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="send" class="w-4 h-4"></i> Nhắc việc Zalo
+        </button>
+        <button data-tab="stats" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Thống kê
+        </button>
+        <button data-tab="feedback" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="message-square-plus" class="w-4 h-4"></i> Feedback
+        </button>
+      </nav>
+      <div class="p-3.5 border-t border-slate-100 space-y-3">
+        <div class="rounded-2xl bg-brand-50/90 border border-brand-100 p-3.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <p class="text-xs font-bold text-brand-900 truncate" id="sidebarRoomName">Phòng của tôi</p>
+            <span id="sidebarRoomCode" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/90 text-brand-700 border border-brand-200/70 shrink-0"></span>
+          </div>
+          <p class="text-[11px] text-brand-700 mt-0.5" id="sidebarMemberCount">0 thành viên</p>
+          <div class="grid grid-cols-2 gap-1.5 mt-3">
+            <button id="openMembersBtnDesktop" class="text-[11px] font-semibold bg-white border border-brand-200 text-brand-700 rounded-xl py-1.5 hover:bg-brand-100/60 transition">Thành viên</button>
+            <button id="openInviteBtnDesktop" class="btn-primary text-[11px] font-semibold rounded-xl py-1.5">Mời QR</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded-xl hover:bg-slate-50 transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="sidebarUserAvatar" class="avatar-badge w-8 h-8 text-[11px]">?</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate" id="sidebarUserName"></p>
+              <p class="text-[10px] text-slate-500 truncate num-tabular" id="sidebarUserPhone"></p>
+            </div>
+          </div>
+          <button id="logoutBtnDesktop" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition shrink-0" title="Đăng xuất / Đổi tài khoản">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 min-w-0 lg:pl-64 flex flex-col min-h-screen">
+      <!-- Top Header -->
+      <header class="header-glass sticky top-0 z-20 border-b border-slate-200/80 px-3 sm:px-4 lg:px-8 py-2.5 lg:py-3">
+        <div class="flex items-center justify-between gap-2 max-w-6xl mx-auto">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="lg:hidden w-8 h-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+              <img src="assets/logo.jpg" alt="RoomMate Hub Logo" class="w-full h-full object-contain p-0.5" />
+            </div>
+            <div class="min-w-0">
+              <h2 id="pageTitle" class="text-sm sm:text-base lg:text-lg font-bold text-slate-900 truncate">Tổng quan phòng</h2>
+              <p id="pageSubtitle" class="hidden sm:block text-xs text-slate-500 truncate">Hôm nay • Đang đồng bộ trên trình duyệt</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+            <button id="openInviteBtnHeader" class="inline-flex items-center gap-1 p-2 sm:px-2.5 sm:py-2 rounded-xl border border-brand-200 bg-brand-50 text-xs font-semibold text-brand-700 hover:bg-brand-100" title="Mời thành viên bằng link hoặc QR">
+              <i data-lucide="qr-code" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Mời bạn</span>
+            </button>
+            <button id="openMembersBtnMobile" class="lg:hidden inline-flex items-center gap-1 px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50" title="Thành viên & QR thanh toán">
+              <i data-lucide="users" class="w-4 h-4"></i>
+              <span id="mobileMemberBadge">0</span>
+            </button>
+            <button id="openSettingsBtn" class="inline-flex items-center gap-1 p-2 sm:px-2.5 sm:py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50" title="Cài đặt phòng & tài khoản">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+              <span class="hidden md:inline">Cài đặt</span>
+            </button>
+            <button id="logoutBtnMobile" class="lg:hidden inline-flex items-center px-2 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-rose-600" title="Tài khoản / Đăng xuất">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+            <button id="quickAddExpenseBtn" class="btn-primary inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Thêm chi</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Panels Container -->
+      <main class="flex-1 w-full min-w-0 max-w-6xl mx-auto px-3 sm:px-4 lg:px-8 py-4 sm:py-5 safe-pb">
+        <!-- 1. DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel active space-y-5">
+          <!-- Hero KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4" id="kpiCards"></div>
+
+          <!-- Quick Note Input Banner -->
+          <div class="card quick-note-banner p-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center">
+                  <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-xs font-bold text-slate-900">Note nhanh chi vặt hôm nay</h3>
+                  <p class="text-[11px] text-slate-500">Gõ tự nhiên như "Mua rau 15k" — AI sẽ tự lưu & tổng hợp cuối tháng</p>
+                </div>
+              </div>
+              <button data-goto="fund" class="text-[11px] font-semibold text-brand-700 hover:underline self-start sm:self-auto">Xem tất cả Note</button>
+            </div>
+            <form id="dashboardNoteForm" class="flex flex-col sm:flex-row gap-2">
+              <input id="dashNoteInput" type="text" placeholder="VD: Hôm nay mua rau 15k" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Lưu Note AI
+              </button>
+            </form>
+          </div>
+
+          <!-- Today's Duty Banner + Quick Remind -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 card hero-duty-card p-4 lg:p-5 text-white border-0 shadow-sm">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div class="space-y-1.5">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-xs font-medium">
+                    <span class="pulse-dot"></span>
+                    <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                    Trực nhật hôm nay
+                  </div>
+                  <div id="todayDutySummary" class="pt-1"></div>
+                </div>
+                <div class="flex flex-wrap sm:flex-col gap-2 shrink-0" id="todayDutyActions"></div>
+              </div>
+            </div>
+
+            <!-- AI Quick Pulse -->
+            <div class="card ai-pulse-card p-4 lg:p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center gap-2 text-brand-700 mb-2">
+                  <div class="w-7 h-7 rounded-lg bg-brand-50 flex items-center justify-center">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900">Đánh giá nhanh từ AI</h3>
+                </div>
+                <p id="aiQuickInsight" class="text-xs leading-relaxed text-slate-600"></p>
+              </div>
+              <button data-goto="ai" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100 transition">
+                Xem phân tích AI chi tiết
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Two column: Unpaid checklist & Upcoming chores -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="card p-4 lg:p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900">Khoản cần thu nhanh (QR)</h3>
+                <button data-goto="fund" class="text-xs font-semibold text-brand-600 hover:underline">Tất cả</button>
+              </div>
+              <div id="dashboardUnpaidList" class="space-y-2.5"></div>
+            </div>
+            <div class="card p-4 lg:p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900">Lịch trực nhật sắp tới</h3>
+                <button data-goto="chores" class="text-xs font-semibold text-brand-600 hover:underline">Xem lịch</button>
+              </div>
+              <div id="dashboardChoresList" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. FUND MANAGEMENT & QUICK NOTES -->
+        <section id="tab-fund" class="tab-panel space-y-4">
+          <!-- Sub-tabs inside Fund -->
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200">
+              <button type="button" data-fund-sub="expenses" class="fund-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-brand-600 text-white">Quỹ phòng định kỳ</button>
+              <button type="button" data-fund-sub="notes" class="fund-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600">Note chi vặt (<span id="notesCountBadge">0</span>)</button>
+            </div>
+            <button id="addExpenseBtnTab" class="btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold">
+              <i data-lucide="plus" class="w-4 h-4"></i> Ghi khoản chi mới
+            </button>
+          </div>
+
+          <!-- Sub-panel: Expenses -->
+          <div id="fundExpensesPanel" class="space-y-4">
+            <div class="card p-4 flex flex-wrap items-center gap-2">
+              <select id="fundMonthFilter" class="flex-1 sm:flex-none min-w-[130px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+              <select id="fundCategoryFilter" class="flex-1 sm:flex-none min-w-[130px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="all">Tất cả danh mục</option>
+                <option value="Điện">Điện</option>
+                <option value="Nước">Nước</option>
+                <option value="Internet">Internet</option>
+                <option value="Đồ dùng">Đồ dùng chung</option>
+                <option value="Gas & Rác">Gas & Rác</option>
+                <option value="Khác">Khác</option>
+              </select>
+              <select id="fundStatusFilter" class="flex-1 sm:flex-none min-w-[130px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="all">Mọi trạng thái</option>
+                <option value="unpaid">Còn người chưa đóng</option>
+                <option value="paid">Đã thu đủ 100%</option>
+              </select>
+            </div>
+
+            <!-- Per-member Balance Summary -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="memberBalanceCards"></div>
+
+            <!-- Expense List -->
+            <div id="expenseList" class="space-y-3"></div>
+          </div>
+
+          <!-- Sub-panel: Quick Notes -->
+          <div id="fundNotesPanel" class="hidden space-y-4">
+            <div class="card p-4 lg:p-5 space-y-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Ghi chú chi vặt hằng ngày (AI tự tổng hợp cuối tháng)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Ví dụ: Hôm nay bạn A mua rau giá 10k, bạn B mua nước mắm 25k. Hệ thống lưu lại người mua và số tiền để AI báo cáo cuối tháng.</p>
+              </div>
+              <form id="noteSmartForm" class="flex flex-col sm:flex-row gap-2">
+                <input id="noteSmartInput" type="text" placeholder="Nhập nhanh: Mua rau 15k" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                <button type="submit" class="btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Tách & Lưu Note
+                </button>
+              </form>
+              <div class="pt-3 border-t border-slate-100">
+                <p class="text-[11px] font-semibold text-slate-500 mb-2">Hoặc nhập chi tiết thủ công:</p>
+                <form id="noteManualForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <select id="noteBuyerSelect" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"></select>
+                  <input id="noteItemInput" type="text" required placeholder="Mua gì? (VD: rau, hành, đá)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <input id="noteAmountInput" type="number" required min="1000" step="500" placeholder="Số tiền (VNĐ)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <button type="submit" class="px-3 py-2 rounded-xl border border-brand-200 bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100">+ Thêm Note</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Notes summary by buyer -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="noteBuyerSummary"></div>
+
+            <!-- Notes List -->
+            <div class="card overflow-hidden">
+              <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <h4 class="text-sm font-bold text-slate-900">Danh sách ghi chú chi vặt</h4>
+                <span class="text-xs font-semibold text-brand-700" id="notesTotalBadge">Tổng: 0đ</span>
+              </div>
+              <div id="notesList" class="divide-y divide-slate-100"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. TRIP / HANGOUT EXPENSE SPLITTER (Independent from Dorm Fund) -->
+        <section id="tab-trips" class="tab-panel space-y-4">
+          <div class="card p-4 lg:p-5 bg-gradient-to-r from-sky-50 to-indigo-50 border-sky-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold uppercase mb-1">Độc lập với quỹ phòng trọ</div>
+                <h3 class="text-base font-bold text-slate-900">Chia tiền đi chơi & Nhóm bạn ngoài</h3>
+                <p class="text-xs text-slate-600 mt-0.5">Tạo nhóm riêng cho từng chuyến đi. AI tự tối ưu công nợ để biết chính xác <strong>ai phải trả ai bao nhiêu tiền</strong>.</p>
+              </div>
+              <button id="openNewTripBtn" class="btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> Tạo chuyến đi mới
+              </button>
+            </div>
+          </div>
+
+          <!-- Trip Selector Chips -->
+          <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1" id="tripTabs"></div>
+
+          <!-- Active Trip Details -->
+          <div id="activeTripContainer" class="space-y-4"></div>
+        </section>
+
+        <!-- 4. CHORES / DUTY ROTATION -->
+        <section id="tab-chores" class="tab-panel space-y-4">
+          <div class="card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Xoay vòng lịch trực nhật</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Tự động phân công công bằng hoặc dùng AI để né ngày bận của từng thành viên.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="manageTasksBtn" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                <i data-lucide="list-checks" class="w-4 h-4"></i> Quản lý việc
+              </button>
+              <button id="rotateStandardBtn" class="px-3 py-2 rounded-xl border border-brand-200 bg-brand-50 text-xs font-semibold text-brand-700 hover:bg-brand-100 inline-flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Xoay vòng thường
+              </button>
+              <button id="aiScheduleBtn" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i> AI xếp lịch tối ưu
+              </button>
+            </div>
+          </div>
+
+          <!-- AI Schedule Preferences -->
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500">Ràng buộc lịch bận (để AI né khi xếp lịch)</h4>
+              <span id="aiScheduleBadge" class="text-[11px] font-medium text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full">Đang áp dụng</span>
+            </div>
+            <div id="availabilityGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Weekly Schedule -->
+          <div class="card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h4 class="text-sm font-bold text-slate-900">Lịch trực nhật 7 ngày tới</h4>
+              <span class="text-xs text-slate-500" id="choreCompletionRate"></span>
+            </div>
+            <div id="choresScheduleList" class="divide-y divide-slate-100"></div>
+          </div>
+        </section>
+
+        <!-- 5. AI ASSISTANT & FINANCIAL ANALYSIS -->
+        <section id="tab-ai" class="tab-panel space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- AI Finance Analysis Card -->
+            <div class="lg:col-span-2 card p-4 lg:p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center">
+                    <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">AI Phân tích quỹ phòng & Báo cáo Note cuối tháng</h3>
+                    <p class="text-xs text-slate-500">Tổng hợp cả quỹ định kỳ lẫn các ghi chú chi vặt hằng ngày</p>
+                  </div>
+                </div>
+                <button id="refreshAiAnalysisBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 self-start sm:self-auto">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Phân tích lại
+                </button>
+              </div>
+
+              <!-- Score & Verdict -->
+              <div id="aiHealthBanner" class="rounded-xl p-4 border"></div>
+
+              <!-- AI Insights List -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="aiInsightsGrid"></div>
+
+              <!-- Monthly Quick Note Report -->
+              <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-bold uppercase tracking-wide text-brand-800">Báo cáo Note chi vặt cuối tháng</h4>
+                  <span id="aiNoteReportTotal" class="text-xs font-extrabold text-brand-700"></span>
+                </div>
+                <div id="aiNoteReportBody" class="text-xs text-slate-700 space-y-1.5"></div>
+              </div>
+
+              <!-- AI Recommendations -->
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2.5">Đề xuất hành động từ AI</h4>
+                <ul id="aiRecommendations" class="space-y-2 text-xs text-slate-700"></ul>
+              </div>
+            </div>
+
+            <!-- Interactive AI Chatbox -->
+            <div class="card flex flex-col h-[460px] lg:h-[600px] min-w-0 overflow-hidden">
+              <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center">
+                  <i data-lucide="bot" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">Hỏi nhanh RoomMate AI</h4>
+                  <p class="text-[11px] text-slate-500">Quỹ phòng, Note vặt, đi chơi, trực nhật</p>
+                </div>
+              </div>
+              <div id="aiChatMessages" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs"></div>
+              <div class="px-3 pb-2 flex gap-1.5 overflow-x-auto scrollbar-hide">
+                <button class="ai-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-medium border border-brand-100 hover:bg-brand-100">Báo cáo Note tháng này</button>
+                <button class="ai-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-medium border border-brand-100 hover:bg-brand-100">Ai còn chưa đóng tiền?</button>
+                <button class="ai-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-medium border border-brand-100 hover:bg-brand-100">Hôm nay ai trực nhật?</button>
+                <button class="ai-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-medium border border-brand-100 hover:bg-brand-100">Gợi ý tiết kiệm</button>
+              </div>
+              <form id="aiChatForm" class="p-3 border-t border-slate-100 flex gap-2">
+                <input id="aiChatInput" type="text" placeholder="Hỏi AI về quỹ phòng, note hoặc lịch trực..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                <button type="submit" class="btn-primary px-3 py-2 rounded-xl">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. ZALO & DIRECT REMINDER CENTER -->
+        <section id="tab-zalo" class="tab-panel space-y-4">
+          <div class="card p-4 lg:p-5 border-brand-200 bg-brand-50/40">
+            <div class="flex items-start gap-3 mb-3">
+              <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="message-circle-heart" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Gửi tin nhắn nhắc trực nhật hôm nay</h3>
+                <p class="text-xs text-slate-600 mt-0.5">Chọn người nhận bên dưới để mở thẳng Zalo, SMS hoặc Email kèm nội dung đã soạn sẵn.</p>
+              </div>
+            </div>
+            <div id="directRemindCards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            <div class="mt-3 pt-3 border-t border-brand-100 text-[11px] text-slate-600">
+              <span>Mẹo: Nhập <strong>Gmail</strong> của từng thành viên trong mục <strong>Thành viên</strong> để hệ thống tự động gửi Email nhắc trực nhật và nhắc đóng tiền mỗi sáng.</span>
+            </div>
+          </div>
+
+          <!-- Gmail Auto-Bot Card (Google Sheets + Single Owner Gmail) -->
+          <div class="card p-4 lg:p-5 border-sky-200 bg-sky-50/40 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-start gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                  <i data-lucide="mail-check" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Bot Email tự động (Google Sheets + Gmail)</h3>
+                  <p class="text-xs text-slate-600 mt-0.5">Tự động gửi Email nhắc lịch trực nhật mỗi sáng và nhắc hạn đóng tiền + số tiền cần đóng tới từng thành viên qua tài khoản Gmail duy nhất của hệ thống.</p>
+                </div>
+              </div>
+              <span id="botStatusBadge" class="self-start sm:self-auto text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">Chưa gắn URL trong config.js</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="syncScheduleBotBtn" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition inline-flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ lịch trực & công nợ lên Sheet
+              </button>
+              <button id="sendMonthlyBotBtn" class="px-3.5 py-2 rounded-xl border border-sky-300 bg-white text-sky-800 text-xs font-semibold hover:bg-sky-100 transition inline-flex items-center gap-1.5">
+                <i data-lucide="wallet" class="w-3.5 h-3.5"></i> Gửi Email nhắc đóng tiền ngay
+              </button>
+              <button id="sendTodayDutyBotBtn" class="px-3.5 py-2 rounded-xl border border-sky-300 bg-white text-sky-800 text-xs font-semibold hover:bg-sky-100 transition inline-flex items-center gap-1.5">
+                <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Gửi Email nhắc trực nhật hôm nay
+              </button>
+            </div>
+          </div>
+
+          <div class="card p-4 lg:p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Tạo mẫu thông báo tổng hợp cho nhóm Zalo phòng</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Xuất tin nhắn gọn gàng (quỹ + note chi vặt + lịch trực) chỉ với 1 chạm.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <select id="zaloTemplateType" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+                  <option value="all">Tổng hợp (Quỹ + Note + Trực nhật)</option>
+                  <option value="fund">Chỉ nhắc đóng quỹ phòng</option>
+                  <option value="chore">Chỉ nhắc lịch trực nhật</option>
+                </select>
+                <select id="zaloTone" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+                  <option value="friendly">Giọng thân thiện</option>
+                  <option value="short">Siêu ngắn gọn</option>
+                  <option value="polite">Lịch sự, rõ ràng</option>
+                </select>
+              </div>
+            </div>
+            <textarea id="zaloMessagePreview" rows="10" class="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button id="copyZaloBtn" class="btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-4 h-4"></i> Sao chép thông báo
+              </button>
+              <button id="regenerateZaloBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới nội dung
+              </button>
+              <button id="browserNotifyTestBtn" class="px-4 py-2.5 rounded-xl border border-brand-200 bg-brand-50 text-xs font-semibold text-brand-700 hover:bg-brand-100 inline-flex items-center gap-1.5">
+                <i data-lucide="bell" class="w-4 h-4"></i> Thử thông báo thiết bị
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. STATS & HISTORY -->
+        <section id="tab-stats" class="tab-panel space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="card p-4 lg:p-5 min-w-0 overflow-hidden">
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Chi tiêu theo tháng (VNĐ)</h3>
+              <p class="text-xs text-slate-500 mb-3">So sánh tổng chi thực tế (gồm cả Note) và ngân sách phòng</p>
+              <div class="relative h-60 sm:h-64 w-full min-w-0">
+                <canvas id="monthlyChart"></canvas>
+              </div>
+            </div>
+            <div class="card p-4 lg:p-5 min-w-0 overflow-hidden">
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Cơ cấu chi tiêu tháng hiện tại</h3>
+              <p class="text-xs text-slate-500 mb-3">Phân bổ theo từng danh mục sinh hoạt</p>
+              <div class="relative h-60 sm:h-64 w-full min-w-0">
+                <canvas id="categoryChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card p-4 lg:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Lịch sử sinh hoạt & thanh toán</h3>
+              <span class="text-xs text-slate-500" id="historyCount"></span>
+            </div>
+            <div id="activityHistory" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+          </div>
+        </section>
+
+        <!-- 8. USER FEEDBACK (Privacy-First: Public Submit Only + Owner-Locked Inbox) -->
+        <section id="tab-feedback" class="tab-panel space-y-5">
+          <!-- Top Bar: Privacy Assurance + Owner-Only Inbox Button -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 border border-brand-200/80 text-[11px] font-semibold text-brand-800 w-fit">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i>
+              <span>Chế độ bảo mật: Thành viên khác không thể xem phản hồi của nhau</span>
+            </div>
+            <button type="button" id="openFbAdminBtn" class="hidden self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50/40 transition shadow-sm">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+              <span>Hộp thư của tôi (Chủ phòng)</span>
+            </button>
+          </div>
+
+          <!-- Public Submission Card (Centered, Clean, Zero Exposure of Other Feedbacks) -->
+          <div class="max-w-2xl mx-auto card p-5 sm:p-6 space-y-4">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Gửi góp ý riêng tư tới Chủ sở hữu</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Nhận xét trải nghiệm, báo lỗi hoặc đề xuất tính năng mới. Nội dung chỉ gửi trực tiếp tới quản trị viên.</p>
+              </div>
+            </div>
+
+            <form id="feedbackForm" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Loại phản hồi</label>
+                <div class="grid grid-cols-3 gap-2" id="fbTypeGroup">
+                  <button type="button" data-fb-type="review" class="fb-type-btn py-2 px-1.5 rounded-xl border text-[11px] font-semibold transition bg-brand-50 border-brand-200 text-brand-700">Nhận xét</button>
+                  <button type="button" data-fb-type="bug" class="fb-type-btn py-2 px-1.5 rounded-xl border text-[11px] font-semibold transition bg-white border-slate-200 text-slate-600">Báo lỗi</button>
+                  <button type="button" data-fb-type="feature" class="fb-type-btn py-2 px-1.5 rounded-xl border text-[11px] font-semibold transition bg-white border-slate-200 text-slate-600">Đề xuất mới</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Mức độ hài lòng</label>
+                <div class="flex items-center gap-1.5" id="fbStarRating">
+                  <button type="button" data-star="1" class="fb-star text-2xl leading-none transition">★</button>
+                  <button type="button" data-star="2" class="fb-star text-2xl leading-none transition">★</button>
+                  <button type="button" data-star="3" class="fb-star text-2xl leading-none transition">★</button>
+                  <button type="button" data-star="4" class="fb-star text-2xl leading-none transition">★</button>
+                  <button type="button" data-star="5" class="fb-star text-2xl leading-none transition">★</button>
+                  <span id="fbStarLabel" class="ml-2 text-xs font-semibold text-brand-700">Rất hài lòng</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tên người gửi</label>
+                  <input id="fbAuthor" type="text" placeholder="Để trống nếu muốn gửi ẩn danh" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Mục liên quan</label>
+                  <select id="fbFeature" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="Tổng thể">Tổng thể ứng dụng</option>
+                    <option value="Quỹ phòng & QR">Quỹ phòng & Thanh toán QR</option>
+                    <option value="Note chi vặt">Note chi vặt AI</option>
+                    <option value="Chia tiền đi chơi">Chia tiền đi chơi</option>
+                    <option value="Lịch trực nhật">Lịch trực nhật</option>
+                    <option value="Trợ lý AI">Trợ lý AI</option>
+                    <option value="Zalo / Bot">Zalo & Bot nhắc việc</option>
+                    <option value="Giao diện">Giao diện & Màu sắc</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nội dung chi tiết</label>
+                <textarea id="fbContent" required rows="4" placeholder="Mô tả nhận xét, bước gặp lỗi hoặc tính năng bạn muốn bổ sung..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+              </div>
+
+              <button id="fbSubmitBtn" type="submit" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Gửi Feedback riêng tư
+              </button>
+
+              <div id="fbPrivateDeliveryNote" class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-500">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i>
+                <span>Phản hồi được gửi kín trực tiếp tới Chủ sở hữu. Thành viên khác không thể xem.</span>
+              </div>
+            </form>
+
+            <!-- Confirmation Receipt (Shown after submit instead of any public feedback list) -->
+            <div id="fbSubmitSuccessBox" class="hidden py-6 px-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center space-y-3">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+              </div>
+              <div class="space-y-1">
+                <h4 class="text-sm font-extrabold text-slate-900">Đã gửi phản hồi riêng tư thành công!</h4>
+                <p class="text-xs text-slate-600 max-w-md mx-auto">Cảm ơn bạn đã đóng góp. Phản hồi của bạn đã được chuyển thẳng tới Chủ sở hữu và hoàn toàn ẩn với các thành viên khác.</p>
+              </div>
+              <button type="button" id="fbSendAnotherBtn" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-800 text-xs font-semibold hover:bg-emerald-100/60 transition inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Gửi thêm phản hồi khác
+              </button>
+            </div>
+          </div>
+
+          <!-- OWNER-ONLY PRIVATE INBOX (Hidden & Empty in DOM until Owner unlocks with PIN) -->
+          <div id="fbAdminPanel" class="hidden space-y-4 pt-2 border-t border-slate-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <i data-lucide="inbox" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-sm font-extrabold text-slate-900">Hộp thư Feedback riêng của tôi</h3>
+                    <span id="fbDeliveryStatusPill" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Chỉ lưu kín trên máy này</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Chỉ mình bạn (Chủ sở hữu) thấy khu vực này sau khi mở khóa PIN.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="toggleFbReceiverConfigBtn" class="px-3 py-1.5 rounded-xl border border-brand-200 bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100 transition inline-flex items-center gap-1.5">
+                  <i data-lucide="mail-plus" class="w-3.5 h-3.5"></i> Cấu hình nhận từ máy khác
+                </button>
+                <button type="button" id="lockFbAdminBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition inline-flex items-center gap-1.5">
+                  <i data-lucide="lock" class="w-3.5 h-3.5"></i> Khóa hộp thư
+                </button>
+              </div>
+            </div>
+
+            <!-- Cross-Device Private Delivery Configuration Box (Owner Only) -->
+            <div id="fbReceiverConfigBox" class="hidden card p-4 lg:p-5 border-brand-200 bg-brand-50/40 space-y-3.5">
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wide text-brand-800">Nhận Feedback tự động khi người khác gửi từ điện thoại / máy tính của họ</h4>
+                <p class="text-xs text-slate-600 mt-0.5">Điền Email riêng hoặc URL Google Apps Script của bạn. Mọi Feedback từ bất kỳ máy nào sẽ tự động gửi thẳng về cho riêng bạn.</p>
+              </div>
+              <form id="fbReceiverConfigForm" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Email nhận Feedback riêng của tôi</label>
+                    <input id="fbAdminEmailInput" type="email" placeholder="VD: emailcuaban@gmail.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Google Apps Script / Formspree (tùy chọn)</label>
+                    <input id="fbAdminWebhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Đổi Mã PIN Hộp thư (để trống nếu giữ nguyên)</label>
+                    <div class="pw-field-wrap">
+                      <input id="fbAdminNewPinInput" type="password" minlength="4" placeholder="Nhập PIN mới (≥ 4 ký tự)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      <button type="button" class="pw-toggle-btn" data-toggle-pw="fbAdminNewPinInput" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn-primary py-2 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu cấu hình nhận
+                  </button>
+                </div>
+              </form>
+              <div class="pt-3 border-t border-brand-200/60 flex flex-wrap gap-2">
+                <button type="button" id="copyFbAppsScriptBtn" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                  <i data-lucide="code-2" class="w-3.5 h-3.5 text-brand-600"></i> Sao chép mã Google Apps Script nhận về Sheets + Email
+                </button>
+                <button type="button" id="copyFbOwnerConfigBtn" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-600"></i> Sao chép cấu hình cho js/config.js
+                </button>
+              </div>
+            </div>
+
+            <!-- Owner KPI Summary Row -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="feedbackKpiGrid"></div>
+
+            <!-- Owner Feedback Inbox List -->
+            <div class="card p-4 lg:p-5 space-y-3 min-w-0">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5" id="fbFilterGroup">
+                  <button type="button" data-fb-filter="all" class="fb-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">Tất cả</button>
+                  <button type="button" data-fb-filter="review" class="fb-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600">Nhận xét</button>
+                  <button type="button" data-fb-filter="bug" class="fb-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600">Báo lỗi</button>
+                  <button type="button" data-fb-filter="feature" class="fb-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600">Bổ sung</button>
+                </div>
+                <button type="button" id="exportFeedbackCsvBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1 self-start sm:self-auto">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Xuất CSV
+                </button>
+              </div>
+              <div id="feedbackList" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] px-1 pt-1.5 safe-nav-pb flex overflow-x-auto scrollbar-hide snap-x gap-0.5" id="mobileNav">
+    <button data-tab="dashboard" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="layout-dashboard" class="w-4 h-4 mb-0.5"></i> Tổng
+    </button>
+    <button data-tab="fund" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="wallet" class="w-4 h-4 mb-0.5"></i> Quỹ
+    </button>
+    <button data-tab="trips" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="compass" class="w-4 h-4 mb-0.5"></i> Chơi
+    </button>
+    <button data-tab="chores" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="calendar-check-2" class="w-4 h-4 mb-0.5"></i> Trực
+    </button>
+    <button data-tab="ai" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="sparkles" class="w-4 h-4 mb-0.5"></i> AI
+    </button>
+    <button data-tab="zalo" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="send" class="w-4 h-4 mb-0.5"></i> Zalo
+    </button>
+    <button data-tab="stats" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="bar-chart-3" class="w-4 h-4 mb-0.5"></i> TK
+    </button>
+    <button data-tab="feedback" class="mnav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium">
+      <i data-lucide="message-square-plus" class="w-4 h-4 mb-0.5"></i> Góp ý
+    </button>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-4 right-4 sm:left-auto sm:right-4 z-[60] hidden sm:max-w-xs px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg items-center gap-2"></div>
+
+  <!-- MODAL: QR Payment -->
+  <div id="payQrModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Thanh toán bằng mã QR</h3>
+        <button data-close="payQrModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="payQrModalBody" class="p-5"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Invite Members (Share Link + QR Code) -->
+  <div id="inviteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Mời thành viên vào phòng</h3>
+        <button data-close="inviteModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="text-center p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <p class="text-xs font-semibold text-slate-600 mb-3">Quét mã QR để tham gia <strong id="inviteRoomLabel" class="text-slate-900"></strong></p>
+          <div id="inviteQrCanvas" class="inline-flex items-center justify-center bg-white p-3 rounded-xl border border-slate-200 max-w-full overflow-hidden"></div>
+          <p class="text-[11px] text-slate-500 mt-3">Mã phòng: <strong id="inviteRoomCodeText" class="font-mono text-brand-700 tracking-wider"></strong></p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Link mời tham gia</label>
+          <div class="flex gap-2">
+            <input id="inviteLinkInput" readonly type="text" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700" />
+            <button id="copyInviteLinkBtn" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0">Copy</button>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+          <p class="text-xs font-bold text-slate-800">Tham gia nhanh bằng tài khoản hiện tại</p>
+          <p class="text-[11px] text-slate-500">Khi bạn dùng tài khoản đã đăng nhập bấm tham gia, hệ thống sẽ tự lấy <strong>Họ và tên</strong> từ tài khoản mà không cần gõ sửa.</p>
+          <button id="joinWithCurrentAccountBtn" class="w-full py-2.5 rounded-xl border border-brand-200 bg-brand-50 text-brand-800 text-xs font-semibold hover:bg-brand-100 transition">
+            Thêm tài khoản đang đăng nhập vào nhóm
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <p class="text-[11px] font-semibold text-slate-600">Hoặc nhập mã mời của phòng khác:</p>
+          <div class="flex gap-2">
+            <input id="joinCodeInput" type="text" placeholder="Nhập mã phòng được chia sẻ" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-xs uppercase" />
+            <button id="joinByCodeBtn" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">Tham gia</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Expense -->
+  <div id="expenseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Ghi khoản chi chung mới</h3>
+        <button data-close="expenseModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="expenseForm" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tên khoản chi</label>
+          <input id="expTitle" required type="text" placeholder="VD: Tiền điện tháng 12" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền (VNĐ)</label>
+            <input id="expAmount" required type="number" min="1000" step="1000" placeholder="480000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Danh mục</label>
+            <select id="expCategory" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="Điện">Điện</option>
+              <option value="Nước">Nước</option>
+              <option value="Internet">Internet</option>
+              <option value="Đồ dùng">Đồ dùng</option>
+              <option value="Gas & Rác">Gas & Rác</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày chi</label>
+            <input id="expDate" required type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Người ứng trước</label>
+            <select id="expPayer" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Người tham gia chia tiền</label>
+          <div id="expParticipants" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <p class="text-[11px] text-slate-500" id="expSplitPreview">Sẽ tự chia đều theo số người được chọn.</p>
+        <div class="flex gap-2 pt-2">
+          <button type="button" data-close="expenseModal" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl btn-primary text-xs font-semibold">Lưu khoản chi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Members (includes QR Image Upload per Member) -->
+  <div id="membersModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Thành viên & Ảnh QR nhận tiền</h3>
+        <button data-close="membersModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="membersListModal" class="space-y-3"></div>
+        <form id="addMemberForm" class="pt-3 border-t border-slate-100 space-y-2.5">
+          <p class="text-xs font-bold text-slate-700">Thêm thành viên thủ công</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="newMemberName" required type="text" placeholder="Họ tên / Tên gọi" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input id="newMemberPhone" type="tel" placeholder="SĐT / Zalo (VD: 09xxxxxxxx)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <input id="newMemberEmail" type="email" placeholder="Gmail thành viên (để nhận Email nhắc đóng tiền & trực nhật)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold">+ Thêm vào phòng</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: New Trip -->
+  <div id="newTripModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Tạo chuyến đi / buổi đi chơi mới</h3>
+        <button data-close="newTripModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="newTripForm" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tên chuyến đi / buổi ăn uống</label>
+          <input id="tripNameInput" required type="text" placeholder="VD: Đi dã ngoại cuối tuần" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Danh sách người đi cùng (cách nhau dấu phẩy)</label>
+          <input id="tripPeopleInput" required type="text" placeholder="VD: An, Bình, Chi" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Không cần chung người trong phòng trọ, có thể thêm bạn bên ngoài thoải mái.</p>
+        </div>
+        <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold">Tạo nhóm đi chơi</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Trip Expense -->
+  <div id="tripExpenseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Thêm khoản chi đi chơi</h3>
+        <button data-close="tripExpenseModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="tripExpenseForm" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nội dung chi</label>
+          <input id="tripExpTitle" required type="text" placeholder="VD: Tiền xăng xe, ăn lẩu, trà sữa..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền (VNĐ)</label>
+            <input id="tripExpAmount" required type="number" min="1000" step="1000" placeholder="300000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Người trả tiền</label>
+            <select id="tripExpPayer" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Chia cho ai?</label>
+          <div id="tripExpParticipants" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold">Lưu khoản chi</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Manage Tasks -->
+  <div id="tasksModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Danh mục việc trực nhật</h3>
+        <button data-close="tasksModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="tasksListModal" class="space-y-2"></div>
+        <form id="addTaskForm" class="pt-3 border-t border-slate-100 space-y-2">
+          <input id="newTaskName" required type="text" placeholder="VD: Lau nhà & cọ nhà vệ sinh" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          <select id="newTaskWeight" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+            <option value="1">Nhẹ (Đổ rác, kiểm tra khóa cửa...)</option>
+            <option value="2" selected>Trung bình (Quét phòng, rửa bát...)</option>
+            <option value="3">Nặng (Lau nhà, cọ WC, tổng vệ sinh...)</option>
+          </select>
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold">+ Thêm đầu việc</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Cài đặt phòng & Tài khoản</h3>
+        <button data-close="settingsModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="settingsForm" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tên phòng trọ / KTX</label>
+          <input id="setRoomName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ngân sách quỹ / tháng (VNĐ)</label>
+            <input id="setBudget" type="number" min="100000" step="50000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày hạn đóng tiền (1–28)</label>
+            <input id="setPaymentDueDay" type="number" min="1" max="28" value="5" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <!-- Theme Customization Section -->
+        <div class="pt-3 border-t border-slate-100 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wide text-slate-600">Tùy chỉnh giao diện</h4>
+            <button type="button" id="resetThemeBtn" class="text-[11px] font-semibold text-brand-700 hover:underline">Mặc định</button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Bộ giao diện phối sẵn (8 phong cách)</label>
+            <div id="themePresetGrid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+              <span>Màu nhấn</span>
+              <input id="setCustomColor" type="color" value="#1d4ed8" class="w-6 h-6 border-0 bg-transparent p-0 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+              <span>Màu nền</span>
+              <input id="setCustomBgColor" type="color" value="#f4f7f6" class="w-6 h-6 border-0 bg-transparent p-0 cursor-pointer" />
+            </label>
+          </div>
+
+          <label class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+            <span>Chế độ tối (Dark Mode)</span>
+            <input id="setDarkMode" type="checkbox" class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+            <span>Hiệu ứng chuyển động sinh động</span>
+            <input id="setMotionEnabled" type="checkbox" checked class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+          </label>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Ảnh nền tự chọn</label>
+            <div class="flex items-center gap-3">
+              <div id="bgPreviewThumb" class="w-16 h-12 rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center overflow-hidden shrink-0 text-[10px] text-slate-400">Chưa có</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="uploadBgImageBtn" class="px-3 py-1.5 rounded-lg border border-brand-200 bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100">Tải ảnh từ máy</button>
+                <button type="button" id="clearBgImageBtn" class="hidden px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50">Xóa ảnh</button>
+              </div>
+            </div>
+            <div id="bgOverlayControl" class="hidden mt-2.5">
+              <div class="flex justify-between text-[11px] text-slate-600 mb-1">
+                <span>Độ mờ lớp phủ (giúp dễ đọc chữ)</span>
+                <span id="bgOverlayValue">45%</span>
+              </div>
+              <input id="setBgOverlay" type="range" min="0" max="85" step="5" value="45" class="w-full accent-emerald-600" />
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="resetDataBtn" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50">Đặt lại phòng trống</button>
+          <button type="submit" class="btn-primary px-5 py-2.5 rounded-xl text-xs font-semibold">Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Feedback Admin PIN Unlock / Setup -->
+  <div id="fbPinModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <h3 id="fbPinModalTitle" class="text-sm font-bold text-slate-900">Mở Hộp thư Feedback của tôi</h3>
+        </div>
+        <button data-close="fbPinModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="fbPinForm" class="p-5 space-y-3.5">
+        <p id="fbPinModalDesc" class="text-xs text-slate-500 leading-relaxed">Nhập Mã PIN Quản trị để mở xem các phản hồi riêng tư gửi tới bạn.</p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Mã PIN Quản trị</label>
+          <div class="pw-field-wrap">
+            <input id="fbPinInput" type="password" required minlength="4" autocomplete="off" placeholder="Nhập mã PIN (≥ 4 ký tự)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="fbPinInput" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="fbPinConfirmWrap" class="hidden">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Xác nhận Mã PIN</label>
+          <div class="pw-field-wrap">
+            <input id="fbPinConfirmInput" type="password" minlength="4" autocomplete="off" placeholder="Nhập lại mã PIN" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="fbPinConfirmInput" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" data-close="fbPinModal" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button id="fbPinSubmitBtn" type="submit" class="flex-1 py-2.5 rounded-xl btn-primary text-xs font-semibold">Mở khóa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hidden file input reused for QR upload -->
+  <input id="qrFileInput" type="file" accept="image/*" class="hidden" />
+  <input id="bgFileInput" type="file" accept="image/*" class="hidden" />
+
+    <!-- Modular JavaScript Files (Each feature separated cleanly) -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/chores.js"></script>
+  <script src="js/fund.js"></script>
+  <script src="js/trips.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/zalo.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/feedback.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
