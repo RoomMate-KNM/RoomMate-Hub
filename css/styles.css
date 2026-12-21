@@ -135,6 +135,9 @@ body.auth-locked #mobileNav {
 
 body.auth-locked #authScreen {
   display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
 }
 
 body:not(.auth-locked) #authScreen {
@@ -1756,7 +1759,7 @@ body.dark-theme .rmh-theme-switch__container {
     max-height: 100dvh;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 24px)) !important;
+    padding: 16px 14px calc(2.5rem + env(safe-area-inset-bottom, 20px)) !important;
   }
 
   body.mobile-kb-open #authScreen {
