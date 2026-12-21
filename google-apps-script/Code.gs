@@ -103,6 +103,8 @@ function doPost(e) {
           return jsonResponse_(handleSaveRoom_(data));
         case 'get_room':
           return jsonResponse_(handleGetRoom_(data));
+        case 'ai_chat':
+          return jsonResponse_(handleAiChat_(data));
         default:
           return jsonResponse_({ ok: false, error: 'Unknown event: ' + event });
       }
@@ -963,3 +965,72 @@ function handleGetRoom_(data) {
   }
   return { ok: false, error: 'Không tìm thấy mã phòng ' + roomCode + ' trên Google Sheet.' };
 }
+
+// ============================================================================
+// 11. PROXY GỌI GEMINI API BẢO MẬT (ĐỌC GEMINI_API_KEY TỪ SCRIPT PROPERTIES)
+// ============================================================================
+
+function handleAiChat_(data) {
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
+  if (!apiKey) {
+    return { ok: false, error: 'Chưa cấu hình GEMINI_API_KEY trong Script Properties của Apps Script.' };
+  }
+
+  const defaultModel = String(props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash').trim();
+  const model = String((data && data.model) || defaultModel).replace(/[^a-zA-Z0-9._-]/g, '') || defaultModel;
+
+  const serverSkill = String(props.getProperty('GEMINI_SKILL') || '').trim();
+  const clientSystem = String((data && data.systemInstruction) || '').trim();
+  const systemText = serverSkill
+    ? (clientSystem ? serverSkill + '\n\n' + clientSystem : serverSkill)
+    : clientSystem;
+
+  const contents = Array.isArray(data && data.contents) && data.contents.length
+    ? data.contents
+    : [{ role: 'user', parts: [{ text: String((data && data.question) || '').trim() }] }];
+
+  const payload = {
+    contents: contents,
+    generationConfig: (data && data.generationConfig) || {
+      temperature: 0.7,
+      maxOutputTokens: 1024
+    }
+  };
+  if (systemText) {
+    payload.systemInstruction = { parts: [{ text: systemText }] };
+  }
+
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+
+  const response = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+
+  const status = response.getResponseCode();
+  const rawBody = response.getContentText() || '{}';
+  let parsed = {};
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch (e) {
+    return { ok: false, error: 'Phản hồi Gemini không hợp lệ (HTTP ' + status + ').' };
+  }
+
+  if (status < 200 || status >= 300) {
+    const errMsg = (parsed.error && parsed.error.message) || ('Gemini HTTP ' + status);
+    return { ok: false, error: errMsg };
+  }
+
+  const parts = (((parsed.candidates || [])[0] || {}).content || {}).parts || [];
+  const replyText = parts.map(function (p) { return p.text || ''; }).join('').trim();
+  if (!replyText) {
+    return { ok: false, error: 'Gemini không trả về nội dung.' };
+  }
+
+  return { ok: true, reply: replyText, model: model };
+}
+

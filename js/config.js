@@ -48,7 +48,7 @@ const FB_TYPE_META = {
 
 // Dán DUY NHẤT 1 URL Google Apps Script Web App (triển khai bằng tài khoản Gmail của bạn)
 // Toàn bộ Feedback (Nhận xét / Báo lỗi / Đề xuất mới) & Email nhắc đóng tiền, trực nhật sẽ chạy qua đây
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxmgMwPtXzH5ltsJCuv4lnwQR9DSsKsNqncQ65E142M8S8Tbnw8nql0D2ydVIO-ABczpQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/library/d/1COKXu0Cti4k4imNtM27cFt02wZ_8x1L-BtV7rTpEllK9uPF2L9hsAF4H/3';
 
 // Mã bí mật xác thực khi gọi Google Apps Script (khớp với Script Property API_SECRET trên Apps Script)
 // Khuyến nghị: không đặt mã thật nếu đẩy repo công khai; chủ phòng có thể nhập mã này trong Cài đặt khi gửi Bot.

@@ -189,7 +189,166 @@ function renderAI() {
 
 const AI_CHAT_MAX_DOM = 80;
 
+
+let aiChatHistory = [];
+let aiChatBusy = false;
+
+function formatAiMarkdownToHtml(rawText) {
+  let safe = escapeHtml(String(rawText || '').trim());
+  if (!safe) return '';
+  // Code inline `...`
+  safe = safe.replace(/`([^`\n]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-200/70 text-[11px]">$1</code>');
+  // Bold **...**
+  safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  // Italic *...*
+  safe = safe.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>');
+  // Bullet points at start of line
+  safe = safe.replace(/^(?:[-*•])\s+/gm, '• ');
+  // Preserve line breaks
+  safe = safe.replace(/\r?\n/g, '<br>');
+  return safe;
+}
+
+function buildRoomContextForAI() {
+  try {
+    const ai = computeAIAnalysis();
+    const members = (state.members || []).map(m => m.name).filter(Boolean);
+    const unpaid = (ai.unpaidList || []).map(x => `${x.member.name}: ${fmtVND(x.owes)} (${x.count} khoản)`);
+    const notes = (ai.noteReport && ai.noteReport.entries ? ai.noteReport.entries : [])
+      .slice(0, 12)
+      .map(([n, v]) => `${n}: ${fmtVND(v)}`);
+    const todayIso = isoDate(0);
+    const upcomingChores = (state.schedule || [])
+      .filter(s => s && s.date >= todayIso)
+      .slice(0, 7)
+      .map(s => `${fmtDateVN(s.date)}: ${getMember(s.memberId).name} - ${s.taskName} (${s.done ? 'đã xong' : 'chưa xong'})`);
+    const recentTrips = (state.trips || [])
+      .slice(0, 3)
+      .map(t => `${t.title || 'Chuyến đi'} (${fmtVND(t.totalAmount || 0)})`);
+
+    return [
+      `=== DỮ LIỆU PHÒNG HIỆN TẠI (${todayIso}) ===`,
+      `- Tên phòng: ${state.roomName || 'Phòng của tôi'} (Mã: ${state.roomCode || '---'})`,
+      `- Thành viên (${members.length}): ${members.join(', ') || 'Chưa có'}`,
+      `- Ngân sách tháng: ${fmtVND(ai.budget)} | Đã chi tháng này: ${fmtVND(ai.curTotal)} (Quỹ: ${fmtVND(ai.curFundTotal)}, Note chi vặt: ${fmtVND(ai.noteReport.total)})`,
+      `- Trung bình/người: ${fmtVND(ai.perPersonAvg)} | Dự báo cuối tháng: ${fmtVND(ai.projected)} | Điểm sức khỏe tài chính: ${ai.score}/100`,
+      `- Ai còn chưa đóng quỹ: ${unpaid.length ? unpaid.join('; ') : 'Tất cả đã đóng đủ'}`,
+      `- Tổng hợp Note chi vặt tháng này: ${notes.length ? notes.join('; ') : 'Chưa có'}`,
+      `- Lịch trực nhật 7 ngày tới: ${upcomingChores.length ? upcomingChores.join(' | ') : 'Chưa có lịch'}`,
+      recentTrips.length ? `- Chuyến đi gần đây: ${recentTrips.join('; ')}` : ''
+    ].filter(Boolean).join('\n');
+  } catch (_) {
+    return '';
+  }
+}
+
+function buildGeminiSystemInstruction() {
+  const customSkill = (typeof AI_CUSTOM_SKILL !== 'undefined' ? String(AI_CUSTOM_SKILL || '') : '').trim();
+  const basePrompt = customSkill || (
+    'Bạn là RoomMate AI — trợ lý thông minh của ứng dụng quản lý phòng trọ RoomMate Hub. ' +
+    'Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thân thiện và bám sát dữ liệu thực tế của phòng khi được cung cấp.'
+  );
+  const cfg = typeof GEMINI_AI_CONFIG !== 'undefined' ? GEMINI_AI_CONFIG : {};
+  if (cfg.includeRoomContext !== false) {
+    const ctx = buildRoomContextForAI();
+    if (ctx) return `${basePrompt}\n\n${ctx}`;
+  }
+  return basePrompt;
+}
+
+async function askGeminiAI(question, historyTurns = []) {
+  const cfg = typeof GEMINI_AI_CONFIG !== 'undefined' ? GEMINI_AI_CONFIG : null;
+  if (!cfg || !cfg.enabled) return { ok: false, reason: 'disabled' };
+
+  const model = String(cfg.model || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+  const directKey = String(cfg.directApiKey || '').trim();
+  const mode = String(cfg.mode || 'auto').trim().toLowerCase();
+  const appsUrl = typeof getActiveAppsScriptUrl === 'function'
+    ? getActiveAppsScriptUrl()
+    : (typeof APPS_SCRIPT_URL !== 'undefined' ? String(APPS_SCRIPT_URL || '').trim() : '');
+  const secret = typeof getActiveAppsScriptSecret === 'function'
+    ? getActiveAppsScriptSecret()
+    : (typeof APPS_SCRIPT_SECRET !== 'undefined' ? String(APPS_SCRIPT_SECRET || '').trim() : '');
+
+  const useDirect = (mode === 'direct' && !!directKey) || (mode === 'auto' && !!directKey);
+  const useProxy = !useDirect && (mode === 'proxy' || mode === 'auto') && !!appsUrl;
+
+  if (!useDirect && !useProxy) {
+    return { ok: false, reason: 'not_configured' };
+  }
+
+  const systemInstruction = buildGeminiSystemInstruction();
+  const contents = [];
+  (Array.isArray(historyTurns) ? historyTurns : []).slice(-10).forEach(turn => {
+    if (!turn || !turn.text) return;
+    contents.push({
+      role: turn.role === 'model' ? 'model' : 'user',
+      parts: [{ text: String(turn.text).slice(0, 2000) }]
+    });
+  });
+  contents.push({ role: 'user', parts: [{ text: String(question || '').trim() }] });
+
+  const generationConfig = {
+    temperature: typeof cfg.temperature === 'number' ? cfg.temperature : 0.7,
+    maxOutputTokens: typeof cfg.maxOutputTokens === 'number' ? cfg.maxOutputTokens : 1024
+  };
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
+
+  try {
+    if (useDirect) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents,
+          generationConfig
+        }),
+        signal: controller ? controller.signal : undefined
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, reason: (json.error && json.error.message) || `HTTP ${res.status}` };
+      }
+      const replyText = (((json.candidates || [])[0] || {}).content || {}).parts
+        ? json.candidates[0].content.parts.map(p => p.text || '').join('').trim()
+        : '';
+      if (!replyText) return { ok: false, reason: 'empty_reply' };
+      return { ok: true, text: replyText, html: formatAiMarkdownToHtml(replyText), source: 'gemini_direct' };
+    }
+
+    // Apps Script Proxy mode
+    const res = await fetch(appsUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        event: 'ai_chat',
+        secret,
+        model,
+        systemInstruction,
+        contents,
+        generationConfig
+      }),
+      signal: controller ? controller.signal : undefined
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json || !json.ok || !json.reply) {
+      return { ok: false, reason: (json && json.error) || `HTTP ${res.status}` };
+    }
+    const replyText = String(json.reply).trim();
+    return { ok: true, text: replyText, html: formatAiMarkdownToHtml(replyText), source: 'gemini_proxy' };
+  } catch (err) {
+    return { ok: false, reason: err && err.name === 'AbortError' ? 'timeout' : String(err || 'network_error') };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
 function resetAIChatBox() {
+  aiChatHistory = [];
   const box = document.getElementById('aiChatMessages');
   if (!box) return;
   box.innerHTML = '';
@@ -310,25 +469,42 @@ function initAIEvents() {
     };
   }
 
-  const replyWithTyping = (question) => {
+  const replyWithTyping = async (question) => {
     const box = document.getElementById('aiChatMessages');
-    if (!box || (typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
-      appendChat('ai', answerAIChat(question));
-      return;
-    }
+    if (!box) return;
+    aiChatBusy = true;
     const typingWrap = document.createElement('div');
     typingWrap.className = 'flex justify-start';
     typingWrap.innerHTML = `<div class="chat-bubble px-3 py-2.5 rounded-2xl rounded-bl-sm bg-slate-100"><div class="ai-typing-dots" aria-label="AI đang trả lời"><span></span><span></span><span></span></div></div>`;
     box.appendChild(typingWrap);
     box.scrollTop = box.scrollHeight;
-    setTimeout(() => {
+
+    try {
+      const apiRes = await askGeminiAI(question, aiChatHistory);
+      typingWrap.remove();
+      if (apiRes && apiRes.ok && apiRes.html) {
+        aiChatHistory.push({ role: 'user', text: question });
+        aiChatHistory.push({ role: 'model', text: apiRes.text });
+        if (aiChatHistory.length > 20) aiChatHistory = aiChatHistory.slice(-20);
+        appendChat('ai', apiRes.html);
+      } else {
+        const localHtml = answerAIChat(question);
+        aiChatHistory.push({ role: 'user', text: question });
+        aiChatHistory.push({ role: 'model', text: localHtml.replace(/<[^>]+>/g, ' ').trim() });
+        if (aiChatHistory.length > 20) aiChatHistory = aiChatHistory.slice(-20);
+        appendChat('ai', localHtml);
+      }
+    } catch (_) {
       typingWrap.remove();
       appendChat('ai', answerAIChat(question));
-    }, 380);
+    } finally {
+      aiChatBusy = false;
+    }
   };
 
   document.getElementById('aiChatForm').onsubmit = (e) => {
     e.preventDefault();
+    if (aiChatBusy) return;
     const input = document.getElementById('aiChatInput');
     const text = input.value.trim();
     if (!text) return;
@@ -344,6 +520,7 @@ function initAIEvents() {
 
   document.querySelectorAll('.ai-chip').forEach(chip => {
     chip.onclick = () => {
+      if (aiChatBusy) return;
       const text = chip.textContent.trim();
       appendChat('user', text);
       replyWithTyping(text);

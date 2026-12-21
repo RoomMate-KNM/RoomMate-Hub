@@ -256,15 +256,45 @@ async function handleRoomMateBotQuery(rawMessage) {
     return;
   }
 
-  // 3. Gợi ý tiết kiệm / mẹo (ưu tiên trước tiền/quỹ để "tiết kiệm tiền điện" không trả báo cáo quỹ)
+  const getRoomChatHistoryForGemini = () => {
+    try {
+      return getRoomChatMessages()
+        .filter(m => m && m.type === 'text' && m.text)
+        .slice(-8)
+        .map(m => ({
+          role: m.senderRole === 'bot' ? 'model' : 'user',
+          text: m.senderRole === 'bot'
+            ? String(m.text).replace(/<[^>]+>/g, ' ').trim()
+            : `${m.senderName || 'Thành viên'}: ${String(m.text).trim()}`
+        }));
+    } catch (_) {
+      return [];
+    }
+  };
+
+  // 3. Gợi ý tiết kiệm / mẹo (ưu tiên Gemini Skill nếu đã cấu hình, fallback nội bộ)
   if (/(tiết kiệm|tiet kiem|gợi ý|goi y|mẹo|meo)/i.test(q)) {
+    if (typeof askGeminiAI === 'function') {
+      const apiRes = await askGeminiAI(cleaned, getRoomChatHistoryForGemini());
+      if (apiRes && apiRes.ok && apiRes.html) {
+        pushBotReplyHtml(apiRes.html);
+        return;
+      }
+    }
     const aiReply = typeof answerAIChat === 'function' ? answerAIChat(cleaned) : '';
     pushBotReplyHtml(aiReply || 'Hãy theo dõi các hạng mục chi lớn nhất để cắt giảm hợp lý nhé!');
     return;
   }
 
-  // 4. Hỏi chi tiêu hôm nay / tháng này / thuê nhà (ưu tiên trước lịch trực nhật)
+  // 4. Hỏi chi tiêu hôm nay / tháng này / thuê nhà (ưu tiên Gemini Skill nếu đã cấu hình)
   if (/(tiêu|tieu|chi\s+bao\s+nhiêu|thuê\s+nhà|thue\s+nha)/i.test(q)) {
+    if (typeof askGeminiAI === 'function') {
+      const apiRes = await askGeminiAI(cleaned, getRoomChatHistoryForGemini());
+      if (apiRes && apiRes.ok && apiRes.html) {
+        pushBotReplyHtml(apiRes.html);
+        return;
+      }
+    }
     const aiReply = typeof answerAIChat === 'function' ? answerAIChat(cleaned) : '';
     pushBotReplyHtml(aiReply);
     return;
@@ -302,7 +332,14 @@ async function handleRoomMateBotQuery(rawMessage) {
     return;
   }
 
-  // 9. Các câu hỏi AI còn lại dùng chung engine answerAIChat
+  // 9. Các câu hỏi AI còn lại gọi Gemini API + Skill (nếu chưa cấu hình sẽ dùng answerAIChat nội bộ)
+  if (typeof askGeminiAI === 'function') {
+    const apiRes = await askGeminiAI(cleaned, getRoomChatHistoryForGemini());
+    if (apiRes && apiRes.ok && apiRes.html) {
+      pushBotReplyHtml(apiRes.html);
+      return;
+    }
+  }
   const aiReply = typeof answerAIChat === 'function'
     ? answerAIChat(cleaned)
     : 'Mình đã ghi nhận yêu cầu của bạn. Hãy thử hỏi về tiền quỹ hoặc lịch trực nhật nhé!';
@@ -336,11 +373,14 @@ function triggerRoomChatBotReply(rawMessage) {
   if (window.lucide) lucide.createIcons();
   box.scrollTop = box.scrollHeight;
 
-  setTimeout(() => {
-    const old = document.getElementById('rcTypingIndicator');
-    if (old) old.remove();
-    handleRoomMateBotQuery(rawMessage);
-  }, 420);
+  setTimeout(async () => {
+    try {
+      await handleRoomMateBotQuery(rawMessage);
+    } finally {
+      const old = document.getElementById('rcTypingIndicator');
+      if (old) old.remove();
+    }
+  }, 180);
 }
 
 function renderFundReportCardHtml(msg) {
