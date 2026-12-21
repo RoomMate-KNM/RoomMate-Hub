@@ -27,7 +27,7 @@ const GEMINI_AI_CONFIG = {
   mode: 'auto',
 
   // Model Gemini muốn dùng (VD: 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash')
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.5-flash',
 
   // Chỉ dán vào đây nếu dùng CÁCH 2 (test nhanh). Nếu dùng Apps Script Proxy thì để trống ''
   directApiKey: '',
