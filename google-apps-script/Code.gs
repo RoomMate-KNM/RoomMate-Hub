@@ -1001,8 +1001,12 @@ function handleAiChat_(data) {
     payload.systemInstruction = { parts: [{ text: systemText }] };
   }
 
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+  const isVertexExpressKey = apiKey.indexOf('AQ.') === 0;
+  const url = isVertexExpressKey
+    ? ('https://aiplatform.googleapis.com/v1/publishers/google/models/' +
+        encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey))
+    : ('https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey));
 
   const response = UrlFetchApp.fetch(url, {
     method: 'post',

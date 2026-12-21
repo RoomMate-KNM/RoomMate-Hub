@@ -298,7 +298,10 @@ async function askGeminiAI(question, historyTurns = []) {
 
   try {
     if (useDirect) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`;
+      const isVertexExpressKey = directKey.startsWith('AQ.');
+      const url = isVertexExpressKey
+        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -488,6 +491,7 @@ function initAIEvents() {
         if (aiChatHistory.length > 20) aiChatHistory = aiChatHistory.slice(-20);
         appendChat('ai', apiRes.html);
       } else {
+        if (apiRes && apiRes.reason) console.warn('[RoomMate AI fallback]', apiRes.reason);
         const localHtml = answerAIChat(question);
         aiChatHistory.push({ role: 'user', text: question });
         aiChatHistory.push({ role: 'model', text: localHtml.replace(/<[^>]+>/g, ' ').trim() });
