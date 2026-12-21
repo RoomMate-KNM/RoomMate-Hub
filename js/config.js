@@ -66,4 +66,4 @@ const FEEDBACK_OWNER_CONFIG = {
 // - Để trống []: tài khoản đầu tiên đăng ký trên thiết bị tự động là Quản trị viên gốc và có thể cấp/thu hồi quyền trực tiếp trong tab Admin.
 // - Nếu điền SĐT hoặc Email vào đây, các tài khoản đó luôn có quyền Quản trị viên gốc.
 const ADMIN_WHITELIST_PHONES = ['0812097193','0942231599','0372009446']; // VD: ['0987654321']
-const ADMIN_WHITELIST_EMAILS = ['anhvutuan19112007@gmail.com]; // VD: ['admin@gmail.com']
+const ADMIN_WHITELIST_EMAILS = ['anhvutuan19112007@gmail.com']; // VD: ['admin@gmail.com']
