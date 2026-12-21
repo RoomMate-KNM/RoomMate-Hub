@@ -1,0 +1,914 @@
+/* ==========================================================================
+   modals.js - Quản lý các Modal: Mời QR, Thêm chi, Thành viên (Thêm/Sửa/Xóa), Cài đặt
+   ========================================================================== */
+
+let editingMemberId = null;
+let verifiedNewMemberEmail = '';
+
+function isMemberCurrentUser(m) {
+  if (!m || !currentUser) return false;
+  if (currentUser.id && m.userId && m.userId === currentUser.id) return true;
+  const myPhone = normalizePhone(currentUser.phone);
+  return !!(myPhone && normalizePhone(m.phone) === myPhone);
+}
+
+function memberHasUnsettledExpenses(memberId) {
+  return (state.expenses || []).some(exp => {
+    const participants = exp.participants || [];
+    const hasUnpaidAny = participants.some(pid => !exp.paidMap?.[pid]);
+    if (!hasUnpaidAny) return false;
+    // Đang nợ khoản này hoặc đang là người ứng trước mà người khác chưa trả hết
+    const owesThis = participants.includes(memberId) && !exp.paidMap?.[memberId];
+    const isPayerWithUnpaid = exp.payerId === memberId && hasUnpaidAny;
+    return owesThis || isPayerWithUnpaid;
+  });
+}
+
+function openInviteModal() {
+  document.getElementById('inviteRoomLabel').textContent = state.roomName;
+  document.getElementById('inviteRoomCodeText').textContent = state.roomCode;
+  const baseUrl = window.location.href.split('?')[0];
+  const inviteLink = `${baseUrl}?invite=${encodeURIComponent(state.roomCode)}&room=${encodeURIComponent(state.roomName)}`;
+  document.getElementById('inviteLinkInput').value = inviteLink;
+
+  const qrBox = document.getElementById('inviteQrCanvas');
+  qrBox.innerHTML = '';
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(qrBox, {
+      text: inviteLink,
+      width: 156,
+      height: 156,
+      colorDark: '#064e3b',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    qrBox.innerHTML = `<p class="text-xs text-slate-500 p-4">Mã phòng: ${escapeHtml(state.roomCode)}</p>`;
+  }
+  openModal('inviteModal');
+  if (typeof saveRoomToCloud === 'function' && state) {
+    saveRoomToCloud(state);
+  }
+}
+
+function computeExpenseModalShares() {
+  const amt = Math.round(Number(document.getElementById('expAmount')?.value) || 0);
+  const mode = document.getElementById('expSplitMode')?.value || 'equal';
+  const checked = Array.from(document.querySelectorAll('.exp-part-chk:checked')).map(c => c.value);
+  const shares = {};
+  const weights = {};
+  if (!checked.length || amt <= 0) {
+    return { amt, mode, checked, shares, weights, valid: false, sum: 0 };
+  }
+  if (mode === 'equal') {
+    const each = Math.round(amt / checked.length);
+    let assigned = 0;
+    checked.forEach((pid, idx) => {
+      const val = idx === checked.length - 1 ? Math.max(0, amt - assigned) : each;
+      shares[pid] = val;
+      assigned += val;
+    });
+    return { amt, mode, checked, shares, weights, valid: true, sum: amt };
+  }
+  if (mode === 'owner_fund') {
+    let totalW = 0;
+    checked.forEach(pid => {
+      const inp = document.querySelector(`.exp-weight-input[data-pid="${pid}"]`);
+      const w = Math.max(0, Number(inp ? inp.value : 1) || 0);
+      weights[pid] = w;
+      totalW += w;
+    });
+    if (totalW <= 0) return { amt, mode, checked, shares, weights, valid: false, sum: 0 };
+    let assigned = 0;
+    checked.forEach((pid, idx) => {
+      const val = idx === checked.length - 1
+        ? Math.max(0, amt - assigned)
+        : Math.round((amt * weights[pid]) / totalW);
+      shares[pid] = val;
+      assigned += val;
+    });
+    return { amt, mode, checked, shares, weights, valid: true, sum: amt };
+  }
+  // mode === 'custom'
+  let sum = 0;
+  checked.forEach(pid => {
+    const inp = document.querySelector(`.exp-custom-input[data-pid="${pid}"]`);
+    const v = Math.max(0, Math.round(Number(inp ? inp.value : 0) || 0));
+    shares[pid] = v;
+    sum += v;
+  });
+  return { amt, mode, checked, shares, weights, valid: sum === amt, sum };
+}
+
+function renderExpenseParticipantsInputs() {
+  const wrap = document.getElementById('expParticipants');
+  const mode = document.getElementById('expSplitMode')?.value || 'equal';
+  const prevChecked = new Set(Array.from(document.querySelectorAll('.exp-part-chk:checked')).map(c => c.value));
+  const hasPrev = document.querySelectorAll('.exp-part-chk').length > 0;
+  const amt = Math.round(Number(document.getElementById('expAmount')?.value) || 0);
+  const activeCount = hasPrev ? Math.max(1, prevChecked.size) : Math.max(1, state.members.length);
+  const defaultCustom = amt > 0 ? Math.round(amt / activeCount) : '';
+
+  wrap.className = mode === 'equal' ? 'grid grid-cols-2 gap-2' : 'space-y-2';
+  wrap.innerHTML = state.members.map(m => {
+    const isChecked = hasPrev ? prevChecked.has(m.id) : true;
+    const ownerTag = isMemberRoomOwner(m) ? ' (Chủ phòng)' : '';
+    if (mode === 'owner_fund') {
+      return `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+          <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+            <input type="checkbox" class="exp-part-chk accent-emerald-600" value="${m.id}" ${isChecked ? 'checked' : ''} />
+            <span class="truncate font-medium">${escapeHtml(m.name)}${ownerTag}</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="number" min="0" step="0.5" value="1" data-pid="${m.id}" class="exp-weight-input w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs text-right font-semibold" />
+            <span class="text-[11px] text-slate-500">phần</span>
+          </div>
+        </div>`;
+    }
+    if (mode === 'custom') {
+      return `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+          <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+            <input type="checkbox" class="exp-part-chk accent-emerald-600" value="${m.id}" ${isChecked ? 'checked' : ''} />
+            <span class="truncate font-medium">${escapeHtml(m.name)}${ownerTag}</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="number" min="0" step="1000" value="${isChecked ? defaultCustom : 0}" data-pid="${m.id}" class="exp-custom-input w-24 px-2 py-1 rounded-lg border border-slate-200 text-xs text-right font-semibold" placeholder="VNĐ" />
+            <span class="text-[11px] text-slate-500">đ</span>
+          </div>
+        </div>`;
+    }
+    return `
+      <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs cursor-pointer hover:bg-slate-50">
+        <input type="checkbox" class="exp-part-chk accent-emerald-600" value="${m.id}" ${isChecked ? 'checked' : ''} />
+        <span class="truncate">${escapeHtml(m.name)}${ownerTag}</span>
+      </label>`;
+  }).join('');
+
+  wrap.querySelectorAll('.exp-part-chk, .exp-weight-input, .exp-custom-input').forEach(el => {
+    el.oninput = updateSplitPreview;
+    el.onchange = updateSplitPreview;
+  });
+  updateSplitPreview();
+}
+
+function updateSplitPreview() {
+  const preview = document.getElementById('expSplitPreview');
+  if (!preview) return;
+  const res = computeExpenseModalShares();
+  if (!res.checked.length) {
+    preview.textContent = 'Chọn ít nhất 1 người để chia tiền.';
+    return;
+  }
+  if (res.amt <= 0) {
+    preview.textContent = 'Nhập số tiền (> 0đ) để xem chi tiết phần chia.';
+    return;
+  }
+  if (res.mode === 'equal') {
+    const vals = res.checked.map(pid => res.shares[pid]);
+    const allSame = vals.every(v => v === vals[0]);
+    preview.textContent = allSame
+      ? `Chia đều cho ${res.checked.length} bạn: ${fmtVND(vals[0])} / người (tổng khớp ${fmtVND(res.amt)}).`
+      : `Chia đều ${fmtVND(res.amt)} cho ${res.checked.length} bạn: ${vals.slice(0, -1).map(v => fmtVND(v)).join(', ')} và ${fmtVND(vals[vals.length - 1])} (tổng khớp 100%).`;
+    return;
+  }
+  if (res.mode === 'owner_fund') {
+    if (!res.valid) {
+      preview.textContent = 'Tổng hệ số phần phải lớn hơn 0.';
+      return;
+    }
+    const parts = res.checked.map(pid => `${getMember(pid).name}: ${fmtVND(res.shares[pid])}`);
+    preview.textContent = `Chia theo quỹ chủ phòng — ${parts.join(' • ')}`;
+    return;
+  }
+  const diff = res.amt - res.sum;
+  if (diff === 0) {
+    preview.textContent = `Tổng khớp 100% (${fmtVND(res.sum)}) cho ${res.checked.length} bạn.`;
+  } else if (diff > 0) {
+    preview.textContent = `Chưa đủ tổng quỹ: còn thiếu ${fmtVND(diff)} (đã phân bổ ${fmtVND(res.sum)} / ${fmtVND(res.amt)}).`;
+  } else {
+    preview.textContent = `Vượt tổng quỹ ${fmtVND(Math.abs(diff))} (đã phân bổ ${fmtVND(res.sum)} / ${fmtVND(res.amt)}).`;
+  }
+}
+
+function openExpenseModal(options = {}) {
+  const opts = (options && typeof options === 'object' && !(options instanceof Event)) ? options : {};
+  if (!state.members.length) {
+    showToast('Hãy thêm ít nhất 1 thành viên trước khi ghi khoản chi.', 'error');
+    renderMembersModal();
+    openModal('membersModal');
+    return;
+  }
+  const owner = getRoomOwnerMember();
+  document.getElementById('expDate').value = isoDate(0);
+  document.getElementById('expPayer').innerHTML = state.members
+    .map(m => `<option value="${m.id}">${escapeHtml(m.name)}${isMemberRoomOwner(m) ? ' (Chủ phòng)' : ''}</option>`)
+    .join('');
+  if (owner) document.getElementById('expPayer').value = owner.id;
+
+  const splitModeEl = document.getElementById('expSplitMode');
+  const titleEl = document.getElementById('expTitle');
+  const amtEl = document.getElementById('expAmount');
+  const catEl = document.getElementById('expCategory');
+  const autoPaidEl = document.getElementById('expPayerAutoPaid');
+
+  if (opts.presetOwnerFund) {
+    const [y, mm] = monthKey(0).split('-');
+    if (titleEl) titleEl.value = `Thu quỹ phòng tháng ${Number(mm)}/${y}`;
+    if (amtEl) amtEl.value = String(state.monthlyBudget || 1500000);
+    if (catEl) catEl.value = 'Quỹ phòng';
+    if (splitModeEl) splitModeEl.value = 'owner_fund';
+    if (autoPaidEl) autoPaidEl.checked = true;
+  } else {
+    if (splitModeEl) splitModeEl.value = 'equal';
+    if (autoPaidEl) autoPaidEl.checked = true;
+  }
+
+  // Clear old checkboxes before rendering fresh
+  document.getElementById('expParticipants').innerHTML = '';
+  renderExpenseParticipantsInputs();
+  if (splitModeEl) splitModeEl.onchange = renderExpenseParticipantsInputs;
+  document.getElementById('expAmount').oninput = updateSplitPreview;
+  openModal('expenseModal');
+}
+
+function renderMembersModal() {
+  const container = document.getElementById('membersListModal');
+  if (!state.members.length) {
+    container.innerHTML = `<p class="text-xs text-slate-500 text-center py-4 bg-slate-50 rounded-xl border border-slate-100">Chưa có thành viên nào. Hãy thêm bạn cùng phòng bên dưới hoặc mời qua link/QR.</p>`;
+  } else {
+    container.innerHTML = state.members.map(m => {
+      const isMe = isMemberCurrentUser(m);
+      if (editingMemberId === m.id) {
+        return `
+          <form data-edit-member-form="${m.id}" novalidate class="p-3 rounded-xl bg-brand-50/70 border border-brand-200 space-y-2">
+            <p class="text-[11px] font-bold text-brand-800">Chỉnh sửa thông tin thành viên</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input name="name" required type="text" value="${escapeHtml(m.name)}" placeholder="Họ và tên" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input name="phone" type="tel" ${isMe ? 'required' : ''} value="${escapeHtml(m.phone || '')}" placeholder="${isMe ? 'Số điện thoại (bắt buộc)' : 'Số điện thoại'}" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <input name="email" type="email" value="${escapeHtml(m.email || '')}" placeholder="Email (tùy chọn)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" data-cancel-edit-member class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50">Hủy</button>
+              <button type="submit" class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold">Lưu thay đổi</button>
+            </div>
+          </form>
+        `;
+      }
+      return `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+              ${m.qrImage
+                ? `<img src="${m.qrImage}" alt="QR" class="w-full h-full object-cover" />`
+                : `<span class="avatar-badge w-9 h-9 text-xs">${escapeHtml(getInitials(m.name))}</span>`}
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(m.name)}</p>
+                ${isMemberRoomOwner(m) ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">Chủ phòng</span>' : ''}
+                ${!isMemberRoomOwner(m) && typeof isMemberRoomDeputy === 'function' && isMemberRoomDeputy(m) ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 shrink-0">Phó phòng</span>' : ''}
+                ${isMe ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-700 shrink-0">Bạn</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-500 truncate">${escapeHtml(m.phone || 'Chưa có SĐT')}${m.email ? ` • ${escapeHtml(m.email)}` : ''}</p>
+              <button data-upload-qr="${m.id}" class="text-[11px] font-semibold text-brand-700 hover:underline mt-0.5 py-0.5">${m.qrImage ? 'Đổi ảnh QR nhận tiền' : '+ Tải ảnh QR nhận tiền'}</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
+            ${isCurrentUserRoomOwner() && !isMemberRoomOwner(m) ? `<button data-set-deputy="${m.id}" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold text-sky-700 hover:bg-sky-50 transition" title="${typeof isMemberRoomDeputy === 'function' && isMemberRoomDeputy(m) ? 'Gỡ chức Phó phòng' : 'Chọn làm Phó phòng'}">${typeof isMemberRoomDeputy === 'function' && isMemberRoomDeputy(m) ? 'Gỡ Phó phòng' : 'Phó phòng'}</button>` : ''}
+            ${isCurrentUserRoomOwner() && !isMemberRoomOwner(m) ? `<button data-set-owner="${m.id}" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold text-amber-700 hover:bg-amber-50 transition" title="Chuyển nhượng quyền Chủ phòng">Nhượng quyền</button>` : ''}
+            <button data-edit-member="${m.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-700 hover:bg-brand-50 transition">Sửa</button>
+            ${!isMe && state.members.length > 1
+              ? `<button data-remove-member="${m.id}" class="rmh-touch-danger px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">Xóa</button>`
+              : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  container.querySelectorAll('[data-set-owner]').forEach(btn => {
+    btn.onclick = () => {
+      const mid = btn.dataset.setOwner;
+      const target = state.members.find(x => x.id === mid);
+      if (!target) return;
+      if (!window.confirm(`Chuyển quyền Chủ phòng (duyệt chuyển khoản & quản lý quỹ) cho "${target.name}"?`)) return;
+      state.ownerMemberId = target.id;
+      if (state.deputyMemberId === target.id) state.deputyMemberId = '';
+      if (!state.feedbackAdmin) state.feedbackAdmin = { ownerPhone: '', ownerEmail: '', webhookUrl: '', pinHash: '' };
+      if (target.phone) state.feedbackAdmin.ownerPhone = normalizePhone(target.phone);
+      if (target.email) state.feedbackAdmin.ownerEmail = target.email;
+      logHistory(`Đã chuyển quyền Chủ phòng cho ${target.name}.`);
+      saveState();
+      renderMembersModal();
+      renderAll();
+      showToast(`Đã chuyển nhượng quyền Chủ phòng cho ${target.name}!`, 'success');
+    };
+  });
+
+  container.querySelectorAll('[data-set-deputy]').forEach(btn => {
+    btn.onclick = () => {
+      if (!isCurrentUserRoomOwner()) {
+        showToast('Chỉ Chủ phòng mới có quyền bổ nhiệm Phó phòng.', 'error');
+        return;
+      }
+      const mid = btn.dataset.setDeputy;
+      const target = state.members.find(x => x.id === mid);
+      if (!target || isMemberRoomOwner(target)) return;
+      if (state.deputyMemberId === target.id) {
+        state.deputyMemberId = '';
+        logHistory(`Chủ phòng đã gỡ chức Phó phòng của ${target.name}.`);
+        saveState();
+        renderMembersModal();
+        renderAll();
+        showToast(`Đã gỡ chức Phó phòng của ${target.name}.`, 'dark');
+      } else {
+        state.deputyMemberId = target.id;
+        logHistory(`Chủ phòng đã bổ nhiệm ${target.name} làm Phó phòng.`);
+        saveState();
+        renderMembersModal();
+        renderAll();
+        showToast(`Đã chọn ${target.name} làm Phó phòng!`, 'success');
+      }
+    };
+  });
+
+  container.querySelectorAll('[data-edit-member]').forEach(btn => {
+    btn.onclick = () => {
+      editingMemberId = btn.dataset.editMember;
+      renderMembersModal();
+    };
+  });
+
+  container.querySelectorAll('[data-cancel-edit-member]').forEach(btn => {
+    btn.onclick = () => {
+      editingMemberId = null;
+      renderMembersModal();
+    };
+  });
+
+  container.querySelectorAll('[data-edit-member-form]').forEach(form => {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const mid = form.dataset.editMemberForm;
+      const m = state.members.find(x => x.id === mid);
+      if (!m) return;
+      const isMe = isMemberCurrentUser(m);
+      const oldPhone = normalizePhone(m.phone);
+      const oldEmail = (m.email || '').trim().toLowerCase();
+      const newName = form.elements.name.value.trim();
+      const newPhoneRaw = form.elements.phone.value.trim();
+      const newEmail = form.elements.email.value.trim();
+
+      if (!newName) {
+        showToast('Vui lòng nhập họ và tên thành viên.', 'error');
+        return;
+      }
+      if (isMe && !newPhoneRaw) {
+        showToast('Không thể để trống số điện thoại của tài khoản đang đăng nhập.', 'error');
+        return;
+      }
+      const otherMembers = state.members.filter(x => x.id !== mid);
+      let newPhone = '';
+      if (newPhoneRaw) {
+        const phoneCheck = inspectVietnamPhone(newPhoneRaw, {
+          existingPhones: otherMembers.map(x => x.phone).filter(Boolean),
+          duplicateMessage: 'Số điện thoại này đã tồn tại ở một thành viên khác trong phòng.'
+        });
+        if (!phoneCheck.valid) {
+          showToast(phoneCheck.message || 'Số điện thoại không hợp lệ.', 'error');
+          return;
+        }
+        newPhone = phoneCheck.normalized;
+      }
+      let normalizedNewEmail = '';
+      if (newEmail) {
+        const emailCheck = inspectEmailAddress(newEmail, {
+          existingEmails: otherMembers.map(x => x.email).filter(Boolean),
+          duplicateMessage: 'Email này đã được dùng cho thành viên khác trong phòng.'
+        });
+        if (!emailCheck.valid) {
+          showToast(emailCheck.suggestion ? `${emailCheck.message} Ý bạn là ${emailCheck.suggestion}?` : emailCheck.message, 'error');
+          return;
+        }
+        normalizedNewEmail = emailCheck.normalized;
+      }
+
+      if (isMe && currentUser) {
+        if (newPhone !== oldPhone) {
+          const dupAcc = accounts.find(a => normalizePhone(a.phone) === newPhone && a.id !== currentUser.id);
+          if (dupAcc) {
+            showToast('Số điện thoại mới đã được tài khoản khác sử dụng.', 'error');
+            return;
+          }
+        }
+        m.userId = currentUser.id || m.userId || '';
+        currentUser.name = newName;
+        currentUser.phone = newPhone;
+        currentUser.email = normalizedNewEmail;
+        saveSession(currentUser);
+        const acc = accounts.find(a => (currentUser.id && a.id === currentUser.id) || normalizePhone(a.phone) === oldPhone);
+        if (acc) {
+          acc.name = newName;
+          acc.phone = newPhone;
+          acc.email = normalizedNewEmail;
+          saveAccounts(accounts);
+        }
+        if (state.feedbackAdmin) {
+          if (!state.feedbackAdmin.ownerPhone || normalizePhone(state.feedbackAdmin.ownerPhone) === oldPhone) {
+            state.feedbackAdmin.ownerPhone = newPhone;
+          }
+          if (oldEmail && (state.feedbackAdmin.ownerEmail || '').trim().toLowerCase() === oldEmail) {
+            state.feedbackAdmin.ownerEmail = normalizedNewEmail;
+          }
+        }
+      }
+
+      m.name = newName;
+      m.phone = newPhone;
+      m.email = normalizedNewEmail;
+      (state.quickNotes || []).forEach(n => {
+        if (n.buyerId === mid) n.buyerName = newName;
+      });
+
+      editingMemberId = null;
+      logHistory(`Đã cập nhật thông tin thành viên: ${newName}.`);
+      saveState();
+      renderMembersModal();
+      renderAll();
+      showToast(`Đã cập nhật thông tin "${newName}"!`, 'success');
+    };
+  });
+
+  container.querySelectorAll('[data-upload-qr]').forEach(btn => {
+    btn.onclick = () => {
+      pendingQrMemberId = btn.dataset.uploadQr;
+      window.__reopenPayQr = null;
+      document.getElementById('qrFileInput').click();
+    };
+  });
+
+  container.querySelectorAll('[data-remove-member]').forEach(btn => {
+    btn.onclick = () => {
+      const mid = btn.dataset.removeMember;
+      const removed = state.members.find(x => x.id === mid);
+      if (!removed) return;
+
+      if (isMemberCurrentUser(removed)) {
+        showToast('Không thể tự xóa tài khoản của chính bạn khỏi phòng.', 'error');
+        return;
+      }
+      if (state.members.length <= 1) {
+        showToast('Phòng cần giữ ít nhất 1 thành viên.', 'error');
+        return;
+      }
+      if (memberHasUnsettledExpenses(mid)) {
+        showToast(`Không thể xóa ${removed.name} vì còn khoản chi chưa tất toán. Hãy đánh dấu đã đóng hoặc xóa khoản chi trước.`, 'error');
+        return;
+      }
+      if (!window.confirm(`Bạn có chắc muốn xóa thành viên "${removed.name}" khỏi phòng?`)) return;
+
+      state.members = state.members.filter(x => x.id !== mid);
+      if (state.deputyMemberId === mid) state.deputyMemberId = '';
+      if (typeof syncScheduleAfterChange === 'function') syncScheduleAfterChange();
+      logHistory(`Đã xóa thành viên ${removed.name} khỏi phòng.`);
+      saveState();
+      renderMembersModal();
+      renderAll();
+      showToast(`Đã xóa ${removed.name}.`, 'dark');
+    };
+  });
+
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderTasksModal() {
+  const orderedDays = [1, 2, 3, 4, 5, 6, 0];
+  document.getElementById('tasksListModal').innerHTML = state.tasks.map(t => {
+    const days = Array.isArray(t.daysOfWeek) ? t.daysOfWeek : [0, 1, 2, 3, 4, 5, 6];
+    return `
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(t.name)}</p>
+            <p class="text-[11px] text-slate-500">Độ nặng: ${t.weight >= 3 ? 'Nặng' : t.weight === 2 ? 'Trung bình' : 'Nhẹ'}</p>
+          </div>
+          ${state.tasks.length > 1 ? `<button type="button" data-remove-task="${t.id}" class="rmh-touch-danger px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 shrink-0 transition">Xóa</button>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-1">
+          ${orderedDays.map(d => {
+            const active = days.includes(d);
+            return `<button type="button" data-task-day="${t.id}|${d}" class="px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${
+              active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+            }">${DAY_LABELS[d]}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-task-day]').forEach(btn => {
+    btn.onclick = () => {
+      const [tid, dayStr] = btn.dataset.taskDay.split('|');
+      const d = Number(dayStr);
+      const task = state.tasks.find(t => t.id === tid);
+      if (!task) return;
+      const cur = Array.isArray(task.daysOfWeek) ? [...task.daysOfWeek] : [0, 1, 2, 3, 4, 5, 6];
+      if (cur.includes(d)) {
+        if (cur.length <= 1) {
+          showToast('Mỗi công việc cần được chọn ít nhất 1 thứ trong tuần.', 'error');
+          return;
+        }
+        task.daysOfWeek = cur.filter(x => x !== d);
+      } else {
+        task.daysOfWeek = [...cur, d];
+      }
+      if (typeof syncScheduleAfterChange === 'function') syncScheduleAfterChange(true);
+      saveState();
+      renderTasksModal();
+      renderAll();
+    };
+  });
+
+  document.querySelectorAll('[data-remove-task]').forEach(btn => {
+    btn.onclick = () => {
+      const task = state.tasks.find(t => t.id === btn.dataset.removeTask);
+      if (!task) return;
+      if (!window.confirm(`Xóa công việc trực nhật "${task.name}"? (Các ngày đã hoàn thành vẫn được giữ nguyên)`)) return;
+      state.tasks = state.tasks.filter(t => t.id !== btn.dataset.removeTask);
+      if (typeof syncScheduleAfterChange === 'function') syncScheduleAfterChange(true);
+      saveState();
+      renderTasksModal();
+      renderAll();
+      showToast(`Đã xóa việc "${task.name}".`, 'dark');
+    };
+  });
+}
+
+function openSettingsModal() {
+  document.getElementById('setRoomName').value = state.roomName;
+  document.getElementById('setBudget').value = state.monthlyBudget;
+  const dueEl = document.getElementById('setPaymentDueDay');
+  if (dueEl) dueEl.value = state.paymentDueDay || 5;
+  syncThemeControls();
+  openModal('settingsModal');
+}
+
+function initModalEvents() {
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.onclick = () => {
+      editingMemberId = null;
+      closeModal(btn.dataset.close);
+    };
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(bd => {
+    bd.addEventListener('click', (e) => {
+      if (e.target === bd) {
+        editingMemberId = null;
+        closeModal(bd.id);
+      }
+    });
+  });
+
+  document.getElementById('quickAddExpenseBtn').onclick = openExpenseModal;
+  document.getElementById('addExpenseBtnTab').onclick = openExpenseModal;
+  document.getElementById('openMembersBtnDesktop').onclick = () => { editingMemberId = null; renderMembersModal(); openModal('membersModal'); };
+  document.getElementById('openMembersBtnMobile').onclick = () => { editingMemberId = null; renderMembersModal(); openModal('membersModal'); };
+  document.getElementById('openInviteBtnDesktop').onclick = openInviteModal;
+  const inviteMobileBtn = document.getElementById('openInviteBtnMobile');
+  if (inviteMobileBtn) inviteMobileBtn.onclick = openInviteModal;
+  const inviteInMembersBtn = document.getElementById('openInviteBtnInMembers');
+  if (inviteInMembersBtn) {
+    inviteInMembersBtn.onclick = () => {
+      closeModal('membersModal');
+      openInviteModal();
+    };
+  }
+  document.getElementById('manageTasksBtn').onclick = () => { renderTasksModal(); openModal('tasksModal'); };
+  document.getElementById('openSettingsBtn').onclick = openSettingsModal;
+
+  document.getElementById('copyInviteLinkBtn').onclick = () =>
+    copyText(document.getElementById('inviteLinkInput').value, 'Đã sao chép link mời tham gia phòng!');
+
+  document.getElementById('joinWithCurrentAccountBtn').onclick = () => {
+    if (joinCurrentUserToRoom(state.roomCode, true)) {
+      closeModal('inviteModal');
+    }
+  };
+
+  document.getElementById('joinByCodeBtn').onclick = () => {
+    const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+    if (!code) {
+      showToast('Vui lòng nhập mã phòng.', 'error');
+      return;
+    }
+    if (joinCurrentUserToRoom(code, true)) {
+      document.getElementById('joinCodeInput').value = '';
+      closeModal('inviteModal');
+    }
+  };
+
+  // Nén & giới hạn dung lượng ảnh QR tự động trước khi lưu localStorage
+  document.getElementById('qrFileInput').onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !pendingQrMemberId) return;
+    const m = state.members.find(x => x.id === pendingQrMemberId);
+    if (!m) {
+      e.target.value = '';
+      return;
+    }
+    try {
+      const compressed = typeof compressImageFile === 'function'
+        ? await compressImageFile(file, { maxDim: 520, maxOutputKB: 150, maxInputMB: 12 })
+        : null;
+      if (!compressed) throw new Error('Không thể xử lý ảnh QR.');
+      const prevQr = m.qrImage || '';
+      m.qrImage = compressed;
+      if (!saveState()) {
+        m.qrImage = prevQr;
+        e.target.value = '';
+        return;
+      }
+      logHistory(`Đã cập nhật ảnh QR nhận tiền cho ${m.name}.`);
+      saveState();
+      renderMembersModal();
+      renderAll();
+      if (window.__reopenPayQr) {
+        openPayQrModal(window.__reopenPayQr.expId, window.__reopenPayQr.debtorId);
+        window.__reopenPayQr = null;
+      }
+      showToast(`Đã tối ưu & lưu ảnh QR của ${m.name}!`, 'success');
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Không thể đọc ảnh QR. Hãy chọn ảnh nhỏ hơn.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  document.getElementById('expenseForm').onsubmit = (e) => {
+    e.preventDefault();
+    const title = document.getElementById('expTitle').value.trim();
+    const amount = Math.round(Number(document.getElementById('expAmount').value));
+    const category = document.getElementById('expCategory').value;
+    const date = document.getElementById('expDate').value || isoDate(0);
+    const payerId = document.getElementById('expPayer').value;
+    const participants = Array.from(document.querySelectorAll('.exp-part-chk:checked')).map(c => c.value);
+
+    if (!title) {
+      showToast('Vui lòng nhập tên khoản chi.', 'error');
+      return;
+    }
+    if (!isValidMoneyAmount(amount)) {
+      showToast(`Số tiền phải từ 1đ đến ${fmtVND(MAX_AMOUNT_VND)} (tối đa 1 tỷ VNĐ).`, 'error');
+      return;
+    }
+    if (!participants.length) {
+      showToast('Vui lòng chọn ít nhất 1 người chia tiền.', 'error');
+      return;
+    }
+    const splitRes = computeExpenseModalShares();
+    if (splitRes.mode === 'owner_fund' && !splitRes.valid) {
+      showToast('Tổng hệ số phần phải lớn hơn 0.', 'error');
+      return;
+    }
+    if (splitRes.mode === 'custom' && !splitRes.valid) {
+      showToast(`Tổng số tiền chia (${fmtVND(splitRes.sum)}) chưa khớp với tổng khoản chi (${fmtVND(amount)}).`, 'error');
+      return;
+    }
+    const autoPaidEl = document.getElementById('expPayerAutoPaid');
+    const autoPaidPayer = autoPaidEl ? !!autoPaidEl.checked : true;
+    const paidMap = {};
+    participants.forEach(pid => { paidMap[pid] = autoPaidPayer && (pid === payerId); });
+    const newExp = {
+      id: generateUid('e'),
+      title,
+      amount,
+      category,
+      date,
+      payerId,
+      participants,
+      paidMap,
+      paymentProofs: {},
+      splitMode: splitRes.mode,
+      customShares: splitRes.shares,
+      splitWeights: splitRes.mode === 'owner_fund' ? splitRes.weights : null
+    };
+    state.expenses.unshift(newExp);
+    logHistory(`Thêm khoản chi "${title}" (${fmtVND(amount)}), ${getMember(payerId).name} ứng trước.`);
+    if (!saveState()) {
+      state.expenses.shift();
+      return;
+    }
+    e.target.reset();
+    closeModal('expenseModal');
+    renderAll();
+    showToast('Đã lưu khoản chi mới!', 'success');
+    if (typeof triggerPop === 'function') triggerPop(document.getElementById('kpiCards'));
+  };
+
+  const newMemberPhoneEl = document.getElementById('newMemberPhone');
+  const newMemberEmailEl = document.getElementById('newMemberEmail');
+  const memberSendOtpBtn = document.getElementById('memberSendEmailOtpBtn');
+  const memberOtpRow = document.getElementById('memberEmailOtpRow');
+  const memberOtpInput = document.getElementById('memberEmailOtpInput');
+  const memberConfirmOtpBtn = document.getElementById('memberConfirmEmailOtpBtn');
+
+  const updateNewMemberPhoneLive = () => {
+    if (!newMemberPhoneEl) return;
+    const res = inspectVietnamPhone(newMemberPhoneEl.value, {
+      existingPhones: state.members.map(m => m.phone).filter(Boolean),
+      duplicateMessage: 'Số điện thoại này đã có trong phòng.'
+    });
+    const zaloLink = res.valid
+      ? `<a href="https://zalo.me/${escapeHtml(res.normalized)}" target="_blank" rel="noopener" class="underline font-semibold text-brand-700">Kiểm tra Zalo</a>`
+      : '';
+    renderFieldFeedback('newMemberPhoneFeedback', res, {
+      baseClass: 'mt-1 text-[11px] min-h-[14px]',
+      okText: res.carrier ? `Đầu số ${res.carrier} hợp lệ.` : 'Số điện thoại hợp lệ.',
+      extraHtml: zaloLink
+    });
+  };
+
+  const updateNewMemberEmailLive = () => {
+    if (!newMemberEmailEl) return;
+    const res = inspectEmailAddress(newMemberEmailEl.value, {
+      existingEmails: state.members.map(m => m.email).filter(Boolean),
+      duplicateMessage: 'Email này đã có trong phòng.'
+    });
+    if (verifiedNewMemberEmail && verifiedNewMemberEmail !== res.normalized) {
+      verifiedNewMemberEmail = '';
+    }
+    const isVerified = res.valid && verifiedNewMemberEmail && verifiedNewMemberEmail === res.normalized;
+    const hasAppsScript = typeof getActiveAppsScriptUrl === 'function' && !!getActiveAppsScriptUrl();
+    if (memberSendOtpBtn) {
+      memberSendOtpBtn.classList.toggle('hidden', !res.valid || isVerified || !hasAppsScript);
+    }
+    if (isVerified && memberOtpRow) memberOtpRow.classList.add('hidden');
+    renderFieldFeedback('newMemberEmailFeedback', res, {
+      baseClass: 'mt-1 text-[11px] min-h-[14px]',
+      okText: isVerified ? 'Đã xác minh Gmail thành viên!' : res.message,
+      onApplySuggestion: (fixed) => {
+        newMemberEmailEl.value = fixed;
+        updateNewMemberEmailLive();
+      }
+    });
+  };
+
+  if (newMemberPhoneEl) newMemberPhoneEl.oninput = updateNewMemberPhoneLive;
+  if (newMemberEmailEl) newMemberEmailEl.oninput = updateNewMemberEmailLive;
+
+  if (memberSendOtpBtn) {
+    memberSendOtpBtn.onclick = async () => {
+      const email = newMemberEmailEl.value.trim().toLowerCase();
+      const name = (document.getElementById('newMemberName')?.value || '').trim() || 'bạn cùng phòng';
+      memberSendOtpBtn.disabled = true;
+      memberSendOtpBtn.textContent = 'Đang gửi...';
+      const resp = await callEmailOtpApi({ event: 'send_email_otp', email, name, purpose: `Xác nhận thành viên phòng ${state.roomName}` });
+      memberSendOtpBtn.disabled = false;
+      memberSendOtpBtn.textContent = 'Gửi lại';
+      if (resp.ok) {
+        memberOtpRow.classList.remove('hidden');
+        memberOtpInput.focus();
+        showToast(`Đã gửi mã 6 số tới ${email}. Hỏi thành viên đọc mã để xác minh!`, 'success');
+      } else {
+        showToast(resp.error || 'Không gửi được mã xác minh Gmail.', 'error');
+      }
+    };
+  }
+
+  if (memberConfirmOtpBtn) {
+    memberConfirmOtpBtn.onclick = async () => {
+      const email = newMemberEmailEl.value.trim().toLowerCase();
+      const code = (memberOtpInput.value || '').trim();
+      if (!/^\d{6}$/.test(code)) {
+        showToast('Vui lòng nhập đủ 6 chữ số OTP.', 'error');
+        return;
+      }
+      memberConfirmOtpBtn.disabled = true;
+      memberConfirmOtpBtn.textContent = 'Kiểm tra...';
+      const resp = await callEmailOtpApi({ event: 'verify_email_otp', email, code });
+      memberConfirmOtpBtn.disabled = false;
+      memberConfirmOtpBtn.textContent = 'Xác nhận';
+      if (resp.ok && resp.verified) {
+        verifiedNewMemberEmail = email;
+        memberOtpRow.classList.add('hidden');
+        memberOtpInput.value = '';
+        updateNewMemberEmailLive();
+        showToast('Đã xác minh Gmail thành viên!', 'success');
+      } else {
+        showToast(resp.error || 'Mã OTP không đúng hoặc đã hết hạn.', 'error');
+      }
+    };
+  }
+
+  document.getElementById('addMemberForm').onsubmit = (e) => {
+    e.preventDefault();
+    const name = document.getElementById('newMemberName').value.trim();
+    const phoneRaw = document.getElementById('newMemberPhone').value.trim();
+    const emailRaw = document.getElementById('newMemberEmail').value.trim();
+    if (!name) {
+      showToast('Vui lòng nhập tên thành viên.', 'error');
+      return;
+    }
+    let phone = '';
+    if (phoneRaw) {
+      const phoneCheck = inspectVietnamPhone(phoneRaw, {
+        existingPhones: state.members.map(m => m.phone).filter(Boolean),
+        duplicateMessage: 'Số điện thoại này đã có trong phòng.'
+      });
+      updateNewMemberPhoneLive();
+      if (!phoneCheck.valid) {
+        showToast(phoneCheck.message || 'Số điện thoại không hợp lệ.', 'error');
+        newMemberPhoneEl.focus();
+        return;
+      }
+      phone = phoneCheck.normalized;
+    }
+    let email = '';
+    if (emailRaw) {
+      const emailCheck = inspectEmailAddress(emailRaw, {
+        existingEmails: state.members.map(m => m.email).filter(Boolean),
+        duplicateMessage: 'Email này đã có trong phòng.'
+      });
+      updateNewMemberEmailLive();
+      if (!emailCheck.valid) {
+        showToast(emailCheck.suggestion ? `${emailCheck.message} Ý bạn là ${emailCheck.suggestion}?` : emailCheck.message, 'error');
+        newMemberEmailEl.focus();
+        return;
+      }
+      email = emailCheck.normalized;
+    }
+    const emailVerified = !!(email && verifiedNewMemberEmail === email);
+    state.members.push({ id: generateUid('m'), name, phone, email, emailVerified, busyDays: [], qrImage: '' });
+    if (typeof syncScheduleAfterChange === 'function') syncScheduleAfterChange();
+    logHistory(`Thêm thành viên mới: ${name}.`);
+    if (!saveState()) {
+      state.members.pop();
+      return;
+    }
+    verifiedNewMemberEmail = '';
+    e.target.reset();
+    updateNewMemberPhoneLive();
+    updateNewMemberEmailLive();
+    renderMembersModal();
+    renderAll();
+    showToast(`Đã thêm ${name}!`, 'success');
+  };
+
+  document.getElementById('addTaskForm').onsubmit = (e) => {
+    e.preventDefault();
+    const name = document.getElementById('newTaskName').value.trim();
+    const weight = Number(document.getElementById('newTaskWeight').value);
+    const daysOfWeek = Array.from(document.querySelectorAll('.new-task-day-chk:checked')).map(c => Number(c.value));
+    if (!name) {
+      showToast('Vui lòng nhập tên công việc.', 'error');
+      return;
+    }
+    if (!daysOfWeek.length) {
+      showToast('Vui lòng chọn ít nhất 1 thứ trong tuần cho công việc này.', 'error');
+      return;
+    }
+    state.tasks.push({ id: generateUid('t'), name, weight, daysOfWeek });
+    if (typeof syncScheduleAfterChange === 'function') syncScheduleAfterChange(true);
+    if (!saveState()) {
+      state.tasks.pop();
+      return;
+    }
+    document.getElementById('newTaskName').value = '';
+    renderTasksModal();
+    renderAll();
+    showToast(`Đã thêm việc "${name}" theo các thứ đã chọn!`, 'success');
+  };
+
+  document.getElementById('settingsForm').onsubmit = (e) => {
+    e.preventDefault();
+    const budgetRaw = Math.round(Number(document.getElementById('setBudget').value));
+    if (!Number.isFinite(budgetRaw) || budgetRaw < 10000 || budgetRaw > MAX_AMOUNT_VND) {
+      showToast(`Ngân sách tháng phải từ 10.000đ đến ${fmtVND(MAX_AMOUNT_VND)}.`, 'error');
+      return;
+    }
+    state.roomName = document.getElementById('setRoomName').value.trim() || state.roomName;
+    state.monthlyBudget = budgetRaw;
+    const dueEl = document.getElementById('setPaymentDueDay');
+    if (dueEl) state.paymentDueDay = Math.max(1, Math.min(28, Number(dueEl.value) || 5));
+    if (!saveState()) return;
+    closeModal('settingsModal');
+    renderAll();
+    showToast('Đã lưu cài đặt!', 'success');
+  };
+
+  document.getElementById('resetDataBtn').onclick = () => {
+    if (!window.confirm('Bạn có chắc muốn xóa toàn bộ dữ liệu phòng hiện tại và tạo lại phòng trống?')) return;
+    const oldCode = state.roomCode;
+    state = createDefaultState(currentUser);
+    state.roomCode = oldCode || state.roomCode;
+    if (typeof resetAIChatBox === 'function') resetAIChatBox();
+    applyTheme();
+    saveState();
+    closeModal('settingsModal');
+    renderAll();
+    setTab('dashboard');
+    showToast('Đã đặt lại dữ liệu phòng trống.', 'dark');
+  };
+}
