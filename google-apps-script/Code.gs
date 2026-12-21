@@ -1001,12 +1001,10 @@ function handleAiChat_(data) {
     payload.systemInstruction = { parts: [{ text: systemText }] };
   }
 
-  const isVertexExpressKey = apiKey.indexOf('AQ.') === 0;
-  const url = isVertexExpressKey
-    ? ('https://aiplatform.googleapis.com/v1/publishers/google/models/' +
-        encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey))
-    : ('https://generativelanguage.googleapis.com/v1beta/models/' +
-        encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey));
+  // Google AI Studio từ 2026 cấp key chuẩn mới bắt đầu bằng AQ. (cùng với key cũ AIza...)
+  // Cả 2 đều gọi trực tiếp qua generativelanguage.googleapis.com/v1beta
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
 
   const response = UrlFetchApp.fetch(url, {
     method: 'post',

@@ -298,10 +298,7 @@ async function askGeminiAI(question, historyTurns = []) {
 
   try {
     if (useDirect) {
-      const isVertexExpressKey = directKey.startsWith('AQ.');
-      const url = isVertexExpressKey
-        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`
-        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
