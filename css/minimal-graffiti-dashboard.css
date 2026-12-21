@@ -1,0 +1,392 @@
+/* ==========================================================================
+   minimal-graffiti-dashboard.css
+   Hệ thống Light Mode & Dark Mode dịu mắt, chuẩn tương phản WCAG AA+
+   (Loại bỏ hoàn toàn màu neon chói & lỗi giữ nền tối khi chuyển Light Mode)
+   ========================================================================== */
+
+:root {
+  --rmh-canvas: #f5f7fa;
+  --rmh-surface: #ffffff;
+  --rmh-surface-muted: #f1f5f9;
+  --rmh-border: #e2e8f0;
+  --rmh-border-strong: #cbd5e1;
+  --rmh-ink: #0f172a;
+  --rmh-ink-secondary: #475569;
+  --rmh-ink-muted: #64748b;
+  --rmh-accent: #0f766e;
+  --rmh-accent-hover: #115e59;
+  --rmh-accent-soft: #f0fdfa;
+  --rmh-accent-border: #99f6e4;
+  --rmh-accent-ink: #0f766e;
+  --rmh-btn-ink: #ffffff;
+  --rmh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --rmh-shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+body.dark-theme {
+  --rmh-canvas: #0f141b;
+  --rmh-surface: #161e29;
+  --rmh-surface-muted: #1d2735;
+  --rmh-border: #283546;
+  --rmh-border-strong: #384960;
+  --rmh-ink: #e6edf5;
+  --rmh-ink-secondary: #a8b5c6;
+  --rmh-ink-muted: #8293a8;
+  --rmh-accent: #0d9488;
+  --rmh-accent-hover: #14b8a6;
+  --rmh-accent-soft: rgba(20, 184, 166, 0.14);
+  --rmh-accent-border: rgba(45, 212, 191, 0.32);
+  --rmh-accent-ink: #5eead4;
+  --rmh-btn-ink: #ffffff;
+  --rmh-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --rmh-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+/* Canvas & Typography */
+body:not(.auth-locked) {
+  background-color: var(--rmh-canvas) !important;
+  background-image: none !important;
+  color: var(--rmh-ink) !important;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+body:not(.auth-locked)::after {
+  display: none !important;
+}
+
+/* Sidebar */
+body:not(.auth-locked) .sidebar-shell {
+  background: var(--rmh-surface) !important;
+  border-right: 1px solid var(--rmh-border) !important;
+  color: var(--rmh-ink) !important;
+  transition: background-color 0.22s ease, border-color 0.22s ease;
+}
+
+body:not(.auth-locked) .sidebar-shell h1 {
+  color: var(--rmh-ink) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-weight: 800;
+}
+
+body:not(.auth-locked) .sidebar-shell .border-slate-100,
+body:not(.auth-locked) .sidebar-shell .border-slate-200 {
+  border-color: var(--rmh-border) !important;
+}
+
+/* Desktop Navigation */
+body:not(.auth-locked) #desktopNav .nav-btn {
+  border-radius: 10px;
+  color: var(--rmh-ink-secondary) !important;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+body:not(.auth-locked) #desktopNav .nav-btn:hover {
+  color: var(--rmh-ink) !important;
+  background: var(--rmh-surface-muted) !important;
+}
+
+body:not(.auth-locked) #desktopNav .nav-btn.nav-active,
+body:not(.auth-locked) #desktopNav .nav-btn.active {
+  background: var(--rmh-accent-soft) !important;
+  color: var(--rmh-accent-ink) !important;
+  border-color: var(--rmh-accent-border) !important;
+  box-shadow: none !important;
+}
+
+body:not(.auth-locked) .nav-sliding-pill {
+  background: var(--rmh-accent-soft) !important;
+  border: 1px solid var(--rmh-accent-border) !important;
+  box-shadow: none !important;
+}
+
+/* Sidebar Room Info Card (fixes unreadable dark red & neon lime on white button!) */
+body:not(.auth-locked) #sidebarRoomName {
+  color: var(--rmh-ink) !important;
+}
+
+body:not(.auth-locked) #sidebarMemberCount {
+  color: var(--rmh-ink-secondary) !important;
+}
+
+body:not(.auth-locked) #sidebarRoomCode {
+  background: var(--rmh-surface) !important;
+  color: var(--rmh-accent-ink) !important;
+  border-color: var(--rmh-accent-border) !important;
+}
+
+body:not(.auth-locked) #openMembersBtnDesktop {
+  background: var(--rmh-surface) !important;
+  color: var(--rmh-ink) !important;
+  border: 1px solid var(--rmh-border-strong) !important;
+}
+
+body:not(.auth-locked) #openMembersBtnDesktop:hover {
+  background: var(--rmh-surface-muted) !important;
+  border-color: var(--rmh-accent-border) !important;
+}
+
+/* Header */
+body:not(.auth-locked) header {
+  background: var(--rmh-surface) !important;
+  border-bottom: 1px solid var(--rmh-border) !important;
+  backdrop-filter: blur(12px);
+}
+
+body:not(.auth-locked) header h2,
+body:not(.auth-locked) header .text-slate-900 {
+  color: var(--rmh-ink) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+body:not(.auth-locked) header .text-slate-500,
+body:not(.auth-locked) header .text-slate-600 {
+  color: var(--rmh-ink-secondary) !important;
+}
+
+body:not(.auth-locked) header button:not(.btn-primary) {
+  background: var(--rmh-surface-muted) !important;
+  color: var(--rmh-ink) !important;
+  border: 1px solid var(--rmh-border) !important;
+}
+
+body:not(.auth-locked) header button:not(.btn-primary):hover {
+  border-color: var(--rmh-accent-border) !important;
+  color: var(--rmh-accent-ink) !important;
+}
+
+/* Primary Buttons (High Contrast, Calm Emerald-Teal) */
+body:not(.auth-locked) .btn-primary {
+  background: var(--rmh-accent) !important;
+  color: var(--rmh-btn-ink) !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  box-shadow: var(--rmh-shadow-sm) !important;
+  transition: background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease !important;
+}
+
+body:not(.auth-locked) .btn-primary:hover {
+  background: var(--rmh-accent-hover) !important;
+  transform: translateY(-1px);
+  box-shadow: var(--rmh-shadow-md) !important;
+}
+
+body:not(.auth-locked) .btn-primary:active {
+  transform: translateY(0);
+}
+
+/* Cards */
+body:not(.auth-locked) .card {
+  background: var(--rmh-surface) !important;
+  border: 1px solid var(--rmh-border) !important;
+  border-radius: 14px !important;
+  color: var(--rmh-ink) !important;
+  box-shadow: var(--rmh-shadow-sm) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.22s ease !important;
+}
+
+body:not(.auth-locked) .card:hover {
+  border-color: var(--rmh-border-strong) !important;
+  box-shadow: var(--rmh-shadow-md) !important;
+}
+
+body:not(.auth-locked) .card h3,
+body:not(.auth-locked) .card h4 {
+  color: var(--rmh-ink) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+}
+
+/* Brand Utility Classes (Readable in Both Light & Dark!) */
+body:not(.auth-locked) .text-brand-600,
+body:not(.auth-locked) .text-brand-700,
+body:not(.auth-locked) .text-brand-800,
+body:not(.auth-locked) .text-brand-900 {
+  color: var(--rmh-accent-ink) !important;
+}
+
+body:not(.auth-locked) .bg-brand-50,
+body:not(.auth-locked) .bg-brand-100 {
+  background: var(--rmh-accent-soft) !important;
+  border-color: var(--rmh-accent-border) !important;
+}
+
+body:not(.auth-locked) .bg-brand-600,
+body:not(.auth-locked) .bg-brand-700 {
+  background: var(--rmh-accent) !important;
+  color: var(--rmh-btn-ink) !important;
+}
+
+/* Hero Duty Card */
+body:not(.auth-locked) #tab-dashboard .hero-duty-card {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  box-shadow: var(--rmh-shadow-md) !important;
+}
+
+body.dark-theme:not(.auth-locked) #tab-dashboard .hero-duty-card {
+  background: linear-gradient(135deg, #134e4a 0%, #0f2933 100%) !important;
+  border-color: rgba(45, 212, 191, 0.28) !important;
+}
+
+body:not(.auth-locked) #tab-dashboard .hero-duty-card h3,
+body:not(.auth-locked) #tab-dashboard .hero-duty-card p {
+  color: #f8fafc !important;
+}
+
+body:not(.auth-locked) #tab-dashboard .hero-duty-card #dashRemindZaloBtn,
+body:not(.auth-locked) #tab-dashboard .hero-duty-card #dashGoChoresBtn {
+  background: #ffffff !important;
+  color: #0f766e !important;
+}
+
+/* Dark Mode Specific Surface & Text Overrides */
+body.dark-theme:not(.auth-locked) .text-slate-900,
+body.dark-theme:not(.auth-locked) .text-slate-800 {
+  color: var(--rmh-ink) !important;
+}
+
+body.dark-theme:not(.auth-locked) .text-slate-700,
+body.dark-theme:not(.auth-locked) .text-slate-600 {
+  color: var(--rmh-ink-secondary) !important;
+}
+
+body.dark-theme:not(.auth-locked) .text-slate-500,
+body.dark-theme:not(.auth-locked) .text-slate-400 {
+  color: var(--rmh-ink-muted) !important;
+}
+
+body.dark-theme:not(.auth-locked) .bg-white,
+body.dark-theme:not(.auth-locked) .bg-white\/95 {
+  background-color: var(--rmh-surface) !important;
+}
+
+body.dark-theme:not(.auth-locked) .bg-slate-50,
+body.dark-theme:not(.auth-locked) .bg-slate-50\/90,
+body.dark-theme:not(.auth-locked) .bg-slate-50\/85,
+body.dark-theme:not(.auth-locked) .bg-slate-100 {
+  background-color: var(--rmh-surface-muted) !important;
+}
+
+body.dark-theme:not(.auth-locked) .border-slate-100,
+body.dark-theme:not(.auth-locked) .border-slate-200 {
+  border-color: var(--rmh-border) !important;
+}
+
+/* Modals in Light & Dark Mode */
+body:not(.auth-locked) .modal-backdrop > div {
+  background: var(--rmh-surface) !important;
+  border: 1px solid var(--rmh-border) !important;
+  color: var(--rmh-ink) !important;
+}
+
+body:not(.auth-locked) .modal-backdrop .sticky {
+  background: var(--rmh-surface) !important;
+  border-color: var(--rmh-border) !important;
+}
+
+/* Inputs, Selects & Textareas */
+body:not(.auth-locked) input[type="text"],
+body:not(.auth-locked) input[type="number"],
+body:not(.auth-locked) input[type="email"],
+body:not(.auth-locked) input[type="tel"],
+body:not(.auth-locked) input[type="date"],
+body:not(.auth-locked) input[type="password"],
+body:not(.auth-locked) select,
+body:not(.auth-locked) textarea {
+  background-color: var(--rmh-surface) !important;
+  color: var(--rmh-ink) !important;
+  border-color: var(--rmh-border-strong) !important;
+}
+
+body.dark-theme:not(.auth-locked) input[type="text"],
+body.dark-theme:not(.auth-locked) input[type="number"],
+body.dark-theme:not(.auth-locked) input[type="email"],
+body.dark-theme:not(.auth-locked) input[type="tel"],
+body.dark-theme:not(.auth-locked) input[type="date"],
+body.dark-theme:not(.auth-locked) input[type="password"],
+body.dark-theme:not(.auth-locked) select,
+body.dark-theme:not(.auth-locked) textarea {
+  background-color: #111822 !important;
+  color: var(--rmh-ink) !important;
+  border-color: var(--rmh-border-strong) !important;
+}
+
+body:not(.auth-locked) input::placeholder,
+body:not(.auth-locked) textarea::placeholder {
+  color: var(--rmh-ink-muted) !important;
+}
+
+/* Semantic Status Colors in Dark Mode (Soft, Zero-Glare) */
+body.dark-theme:not(.auth-locked) .bg-amber-50,
+body.dark-theme:not(.auth-locked) .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.34) !important;
+}
+body.dark-theme:not(.auth-locked) .text-amber-700,
+body.dark-theme:not(.auth-locked) .text-amber-800,
+body.dark-theme:not(.auth-locked) .text-amber-900 {
+  color: #fcd34d !important;
+}
+
+body.dark-theme:not(.auth-locked) .bg-rose-50,
+body.dark-theme:not(.auth-locked) .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+  border-color: rgba(251, 113, 133, 0.34) !important;
+}
+body.dark-theme:not(.auth-locked) .text-rose-600,
+body.dark-theme:not(.auth-locked) .text-rose-700,
+body.dark-theme:not(.auth-locked) .text-rose-800,
+body.dark-theme:not(.auth-locked) .text-rose-900 {
+  color: #fda4af !important;
+}
+
+body.dark-theme:not(.auth-locked) .bg-emerald-50,
+body.dark-theme:not(.auth-locked) .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.34) !important;
+}
+body.dark-theme:not(.auth-locked) .text-emerald-700,
+body.dark-theme:not(.auth-locked) .text-emerald-800,
+body.dark-theme:not(.auth-locked) .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+
+/* Ambient Bar & Mobile Bottom Nav */
+body:not(.auth-locked) .ambient-bar {
+  background: var(--rmh-surface) !important;
+  border: 1px solid var(--rmh-border) !important;
+  color: var(--rmh-ink-secondary) !important;
+}
+
+body:not(.auth-locked) .ambient-pill {
+  min-height: 34px;
+  background: var(--rmh-surface-muted) !important;
+  color: var(--rmh-ink-secondary) !important;
+  border: 1px solid var(--rmh-border) !important;
+}
+
+body:not(.auth-locked) .ambient-pill.active {
+  background: var(--rmh-accent) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+body:not(.auth-locked) #mobileNav {
+  background: var(--rmh-surface) !important;
+  border-top: 1px solid var(--rmh-border) !important;
+}
+
+body:not(.auth-locked) #mobileNav .mnav-active {
+  color: var(--rmh-accent-ink) !important;
+  background: var(--rmh-accent-soft) !important;
+}
+
+/* Owner Fund Card gradient override in Dark Mode */
+body.dark-theme:not(.auth-locked) #ownerFundCard .card {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.14), #161e29) !important;
+  border-color: var(--rmh-accent-border) !important;
+}
