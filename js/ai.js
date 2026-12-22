@@ -213,40 +213,49 @@ function buildRoomContextForAI() {
   try {
     const ai = computeAIAnalysis();
     const members = (state.members || []).map(m => m.name).filter(Boolean);
-    const unpaid = (ai.unpaidList || []).map(x => `${x.member.name}: ${fmtVND(x.owes)} (${x.count} khoản)`);
+    const unpaid = (ai.unpaidList || []).map(x => `${x.member.name}: ${fmtVND(x.owes)}`);
     const notes = (ai.noteReport && ai.noteReport.entries ? ai.noteReport.entries : [])
-      .slice(0, 12)
-      .map(([n, v]) => `${n}: ${fmtVND(v)}`);
+      .slice(0, 6)
+      .map(([n, v]) => `${n} ${fmtVND(v)}`);
     const todayIso = isoDate(0);
     const upcomingChores = (state.schedule || [])
       .filter(s => s && s.date >= todayIso)
-      .slice(0, 7)
-      .map(s => `${fmtDateVN(s.date)}: ${getMember(s.memberId).name} - ${s.taskName} (${s.done ? 'đã xong' : 'chưa xong'})`);
+      .slice(0, 5)
+      .map(s => `${fmtDateVN(s.date)}: ${getMember(s.memberId).name} (${s.taskName}${s.done ? ', xong' : ''})`);
     const recentTrips = (state.trips || [])
-      .slice(0, 3)
-      .map(t => `${t.title || 'Chuyến đi'} (${fmtVND(t.totalAmount || 0)})`);
+      .slice(0, 2)
+      .map(t => `${t.title || 'Chuyến đi'} ${fmtVND(t.totalAmount || 0)}`);
 
-    return [
-      `=== DỮ LIỆU PHÒNG HIỆN TẠI (${todayIso}) ===`,
-      `- Tên phòng: ${state.roomName || 'Phòng của tôi'} (Mã: ${state.roomCode || '---'})`,
-      `- Thành viên (${members.length}): ${members.join(', ') || 'Chưa có'}`,
-      `- Ngân sách tháng: ${fmtVND(ai.budget)} | Đã chi tháng này: ${fmtVND(ai.curTotal)} (Quỹ: ${fmtVND(ai.curFundTotal)}, Note chi vặt: ${fmtVND(ai.noteReport.total)})`,
-      `- Trung bình/người: ${fmtVND(ai.perPersonAvg)} | Dự báo cuối tháng: ${fmtVND(ai.projected)} | Điểm sức khỏe tài chính: ${ai.score}/100`,
-      `- Ai còn chưa đóng quỹ: ${unpaid.length ? unpaid.join('; ') : 'Tất cả đã đóng đủ'}`,
-      `- Tổng hợp Note chi vặt tháng này: ${notes.length ? notes.join('; ') : 'Chưa có'}`,
-      `- Lịch trực nhật 7 ngày tới: ${upcomingChores.length ? upcomingChores.join(' | ') : 'Chưa có lịch'}`,
-      recentTrips.length ? `- Chuyến đi gần đây: ${recentTrips.join('; ')}` : ''
-    ].filter(Boolean).join('\n');
+    const lines = [
+      `=== DỮ LIỆU PHÒNG (${todayIso}) ===`,
+      `Phòng: ${state.roomName || 'Phòng'} (${state.roomCode || '---'}) | TV(${members.length}): ${members.join(', ') || 'Chưa có'}`,
+      `Ngân sách: ${fmtVND(ai.budget)} | Chi tháng: ${fmtVND(ai.curTotal)} (Quỹ ${fmtVND(ai.curFundTotal)}, Note ${fmtVND(ai.noteReport.total)}) | TB/người: ${fmtVND(ai.perPersonAvg)} | Dự báo: ${fmtVND(ai.projected)}`,
+      `Chưa đóng quỹ: ${unpaid.length ? unpaid.join(', ') : 'Đủ'}`
+    ];
+    if (notes.length) lines.push(`Note chi vặt: ${notes.join(', ')}`);
+    if (upcomingChores.length) lines.push(`Trực nhật: ${upcomingChores.join('; ')}`);
+    if (recentTrips.length) lines.push(`Đi chơi: ${recentTrips.join(', ')}`);
+    return lines.join('\n');
   } catch (_) {
     return '';
   }
 }
 
+function resolveThinkingLevelForModel(model, desiredLevel) {
+  const m = String(model || '').toLowerCase();
+  const lvl = String(desiredLevel || 'MINIMAL').trim().toUpperCase() || 'MINIMAL';
+  // Các model không hỗ trợ MINIMAL (chỉ từ LOW trở lên)
+  const noMinimal = m.includes('3.8-flash') || m.includes('3.7-flash') || m.includes('4-hydrogen') || m.includes('4-carbon') || m.includes('4-neon') || m.includes('3.1-pro');
+  if (noMinimal && lvl === 'MINIMAL') return 'LOW';
+  return lvl;
+}
+
 function buildGeminiSystemInstruction() {
   const customSkill = (typeof AI_CUSTOM_SKILL !== 'undefined' ? String(AI_CUSTOM_SKILL || '') : '').trim();
   const basePrompt = customSkill || (
-    'Bạn là RoomMate AI — trợ lý thông minh của ứng dụng quản lý phòng trọ RoomMate Hub. ' +
-    'Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thân thiện và bám sát dữ liệu thực tế của phòng khi được cung cấp.'
+    'Bạn là RoomMate AI trong app RoomMate Hub (quản lý phòng trọ). ' +
+    'Chỉ trả lời ngắn gọn bằng tiếng Việt các câu hỏi liên quan đến app, chia tiền, trực nhật và sinh hoạt phòng trọ. ' +
+    'Câu hỏi ngoài phạm vi thì từ chối lịch sự trong 1 câu.'
   );
   const cfg = typeof GEMINI_AI_CONFIG !== 'undefined' ? GEMINI_AI_CONFIG : {};
   if (cfg.includeRoomContext !== false) {
@@ -260,7 +269,7 @@ async function askGeminiAI(question, historyTurns = []) {
   const cfg = typeof GEMINI_AI_CONFIG !== 'undefined' ? GEMINI_AI_CONFIG : null;
   if (!cfg || !cfg.enabled) return { ok: false, reason: 'disabled' };
 
-  const model = String(cfg.model || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+  const model = String(cfg.model || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
   const directKey = String(cfg.directApiKey || '').trim();
   const mode = String(cfg.mode || 'auto').trim().toLowerCase();
   const appsUrl = typeof getActiveAppsScriptUrl === 'function'
@@ -277,20 +286,26 @@ async function askGeminiAI(question, historyTurns = []) {
     return { ok: false, reason: 'not_configured' };
   }
 
+  const maxTurns = typeof cfg.historyTurns === 'number' && cfg.historyTurns >= 0 ? cfg.historyTurns : 4;
+  const maxChars = typeof cfg.historyCharLimit === 'number' && cfg.historyCharLimit > 0 ? cfg.historyCharLimit : 500;
   const systemInstruction = buildGeminiSystemInstruction();
   const contents = [];
-  (Array.isArray(historyTurns) ? historyTurns : []).slice(-10).forEach(turn => {
-    if (!turn || !turn.text) return;
-    contents.push({
-      role: turn.role === 'model' ? 'model' : 'user',
-      parts: [{ text: String(turn.text).slice(0, 2000) }]
+  if (maxTurns > 0) {
+    (Array.isArray(historyTurns) ? historyTurns : []).slice(-maxTurns).forEach(turn => {
+      if (!turn || !turn.text) return;
+      contents.push({
+        role: turn.role === 'model' ? 'model' : 'user',
+        parts: [{ text: String(turn.text).slice(0, maxChars) }]
+      });
     });
-  });
+  }
   contents.push({ role: 'user', parts: [{ text: String(question || '').trim() }] });
 
+  // Bỏ temperature/top_p/top_k (deprecated từ Gemini 3.6 / 3.5 Flash-Lite) & thêm thinkingConfig tiết kiệm token
+  const thinkingLevel = resolveThinkingLevelForModel(model, cfg.thinkingLevel);
   const generationConfig = {
-    temperature: typeof cfg.temperature === 'number' ? cfg.temperature : 0.7,
-    maxOutputTokens: typeof cfg.maxOutputTokens === 'number' ? cfg.maxOutputTokens : 1024
+    maxOutputTokens: typeof cfg.maxOutputTokens === 'number' ? cfg.maxOutputTokens : 512,
+    thinkingConfig: { thinkingLevel }
   };
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -320,18 +335,24 @@ async function askGeminiAI(question, historyTurns = []) {
       return { ok: true, text: replyText, html: formatAiMarkdownToHtml(replyText), source: 'gemini_direct' };
     }
 
-    // Apps Script Proxy mode
+    // Apps Script Proxy mode: chỉ gửi model ghi đè khi overrideProxyModel = true
+    const proxyPayload = {
+      event: 'ai_chat',
+      secret,
+      systemInstruction,
+      contents,
+      generationConfig
+    };
+    if (cfg.overrideProxyModel === true) {
+      proxyPayload.model = model;
+    } else {
+      proxyPayload.fallbackModel = model;
+    }
+
     const res = await fetch(appsUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        event: 'ai_chat',
-        secret,
-        model,
-        systemInstruction,
-        contents,
-        generationConfig
-      }),
+      body: JSON.stringify(proxyPayload),
       signal: controller ? controller.signal : undefined
     });
     const json = await res.json().catch(() => ({}));

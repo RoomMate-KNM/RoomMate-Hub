@@ -977,8 +977,10 @@ function handleAiChat_(data) {
     return { ok: false, error: 'Chưa cấu hình GEMINI_API_KEY trong Script Properties của Apps Script.' };
   }
 
-  const defaultModel = String(props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash').trim();
-  const model = String((data && data.model) || defaultModel).replace(/[^a-zA-Z0-9._-]/g, '') || defaultModel;
+  // Ưu tiên GEMINI_MODEL trong Script Properties để đổi model không cần sửa code web
+  const serverModel = String(props.getProperty('GEMINI_MODEL') || '').replace(/[^a-zA-Z0-9._-]/g, '').trim();
+  const clientModel = String((data && (data.model || data.fallbackModel)) || '').replace(/[^a-zA-Z0-9._-]/g, '').trim();
+  const model = serverModel || clientModel || 'gemini-3.5-flash-lite';
 
   const serverSkill = String(props.getProperty('GEMINI_SKILL') || '').trim();
   const clientSystem = String((data && data.systemInstruction) || '').trim();
@@ -990,19 +992,39 @@ function handleAiChat_(data) {
     ? data.contents
     : [{ role: 'user', parts: [{ text: String((data && data.question) || '').trim() }] }];
 
+  // Làm sạch generationConfig: bỏ temperature/topP/topK (deprecated) & ép thinkingConfig tiết kiệm token
+  const rawGen = (data && data.generationConfig && typeof data.generationConfig === 'object')
+    ? data.generationConfig
+    : {};
+  const maxOut = Number(rawGen.maxOutputTokens);
+  const safeMaxOut = isFinite(maxOut) && maxOut > 0 ? Math.min(Math.round(maxOut), 1024) : 512;
+  const mLower = model.toLowerCase();
+  const noMinimal = mLower.indexOf('3.8-flash') !== -1 ||
+    mLower.indexOf('3.7-flash') !== -1 ||
+    mLower.indexOf('4-hydrogen') !== -1 ||
+    mLower.indexOf('4-carbon') !== -1 ||
+    mLower.indexOf('4-neon') !== -1 ||
+    mLower.indexOf('3.1-pro') !== -1;
+
+  let thinkingLevel = String(
+    (rawGen.thinkingConfig && rawGen.thinkingConfig.thinkingLevel) || 'MINIMAL'
+  ).toUpperCase();
+  if (noMinimal && thinkingLevel === 'MINIMAL') {
+    thinkingLevel = 'LOW';
+  }
+
   const payload = {
     contents: contents,
-    generationConfig: (data && data.generationConfig) || {
-      temperature: 0.7,
-      maxOutputTokens: 1024
+    generationConfig: {
+      maxOutputTokens: safeMaxOut,
+      thinkingConfig: { thinkingLevel: thinkingLevel }
     }
   };
   if (systemText) {
     payload.systemInstruction = { parts: [{ text: systemText }] };
   }
 
-  // Google AI Studio từ 2026 cấp key chuẩn mới bắt đầu bằng AQ. (cùng với key cũ AIza...)
-  // Cả 2 đều gọi trực tiếp qua generativelanguage.googleapis.com/v1beta
+  // Google AI Studio cấp key dạng AQ. hoặc AIza..., đều gọi qua generativelanguage.googleapis.com/v1beta
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
     encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
 
@@ -1035,4 +1057,3 @@ function handleAiChat_(data) {
 
   return { ok: true, reply: replyText, model: model };
 }
-

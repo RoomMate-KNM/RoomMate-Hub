@@ -260,12 +260,12 @@ async function handleRoomMateBotQuery(rawMessage) {
     try {
       return getRoomChatMessages()
         .filter(m => m && m.type === 'text' && m.text)
-        .slice(-8)
+        .slice(-4)
         .map(m => ({
           role: m.senderRole === 'bot' ? 'model' : 'user',
-          text: m.senderRole === 'bot'
+          text: (m.senderRole === 'bot'
             ? String(m.text).replace(/<[^>]+>/g, ' ').trim()
-            : `${m.senderName || 'Thành viên'}: ${String(m.text).trim()}`
+            : `${m.senderName || 'TV'}: ${String(m.text).trim()}`).slice(0, 400)
         }));
     } catch (_) {
       return [];
@@ -286,8 +286,13 @@ async function handleRoomMateBotQuery(rawMessage) {
     return;
   }
 
-  // 4. Hỏi chi tiêu hôm nay / tháng này / thuê nhà (ưu tiên Gemini Skill nếu đã cấu hình)
+  // 4. Hỏi chi tiêu hôm nay / tháng này / thuê nhà (ưu tiên AI nội bộ 0 token trước)
   if (/(tiêu|tieu|chi\s+bao\s+nhiêu|thuê\s+nhà|thue\s+nha)/i.test(q)) {
+    const aiReply = typeof answerAIChat === 'function' ? answerAIChat(cleaned) : '';
+    if (aiReply) {
+      pushBotReplyHtml(aiReply);
+      return;
+    }
     if (typeof askGeminiAI === 'function') {
       const apiRes = await askGeminiAI(cleaned, getRoomChatHistoryForGemini());
       if (apiRes && apiRes.ok && apiRes.html) {
@@ -295,8 +300,6 @@ async function handleRoomMateBotQuery(rawMessage) {
         return;
       }
     }
-    const aiReply = typeof answerAIChat === 'function' ? answerAIChat(cleaned) : '';
-    pushBotReplyHtml(aiReply);
     return;
   }
 
