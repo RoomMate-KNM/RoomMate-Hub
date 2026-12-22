@@ -138,3 +138,117 @@
 
   updateVisualViewportVars();
 })();
+
+(function initSmoothMobileNavScroll() {
+  const MOBILE_BP = 1024;
+  const TOP_PIN_THRESHOLD = 28;      // Luôn hiện thanh menu khi ở gần đỉnh trang
+  const HIDE_AFTER_Y = 44;           // Chỉ bắt đầu ẩn sau khi cuộn qua 44px
+  const DOWN_HIDE_DISTANCE = 20;     // Cuộn xuống liên tục >= 20px -> lướt xuống ẩn
+  const UP_SHOW_DISTANCE = 12;       // Cuộn lên liên tục >= 12px -> trồi lên ngay
+  const JITTER_EPSILON = 2;          // Bỏ qua rung lắc nhỏ dưới 2px
+
+  let lastY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+  let downAccum = 0;
+  let upAccum = 0;
+  let isHidden = false;
+  let rafId = 0;
+
+  function getNav() {
+    return document.getElementById('mobileNav');
+  }
+
+  function setNavHidden(hidden) {
+    const nav = getNav();
+    if (!nav) return;
+    if (isHidden === hidden) return;
+    isHidden = hidden;
+    nav.classList.toggle('nav-scroll-hidden', hidden);
+    nav.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+  }
+
+  function resetNavVisible() {
+    downAccum = 0;
+    upAccum = 0;
+    lastY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    setNavHidden(false);
+  }
+
+  function onScrollFrame() {
+    rafId = 0;
+    if (window.innerWidth >= MOBILE_BP) {
+      if (isHidden) resetNavVisible();
+      return;
+    }
+
+    // Nếu bàn phím đang mở thì để CSS body.mobile-kb-open xử lý
+    if (document.body.classList.contains('mobile-kb-open')) {
+      return;
+    }
+
+    const docEl = document.documentElement;
+    const rawY = window.scrollY || window.pageYOffset || docEl.scrollTop || 0;
+    const maxScroll = Math.max(0, docEl.scrollHeight - window.innerHeight);
+
+    // Chống hiệu ứng bật đàn hồi (rubber-band bounce) ở đỉnh/đáy iOS
+    if (rawY < 0) {
+      resetNavVisible();
+      return;
+    }
+    const y = Math.min(rawY, maxScroll);
+
+    // Ở đỉnh trang hoặc trang ngắn không cần cuộn -> luôn hiện thanh menu
+    if (y <= TOP_PIN_THRESHOLD || maxScroll <= 40) {
+      resetNavVisible();
+      return;
+    }
+
+    // Chạm sát đáy trang -> giữ trạng thái ẩn nếu đang cuộn xuống (tránh bật ngược hiện đè nội dung cuối)
+    if (rawY >= maxScroll - 2 && isHidden) {
+      lastY = y;
+      return;
+    }
+
+    const delta = y - lastY;
+    lastY = y;
+    if (Math.abs(delta) < JITTER_EPSILON) return;
+
+    if (delta > 0) {
+      // Đang vuốt màn hình xuống -> lướt thanh menu xuống ẩn
+      upAccum = 0;
+      downAccum += delta;
+      if (!isHidden && y > HIDE_AFTER_Y && downAccum >= DOWN_HIDE_DISTANCE) {
+        setNavHidden(true);
+        downAccum = 0;
+      }
+    } else {
+      // Đang vuốt màn hình lên -> trồi thanh menu lên mượt mà
+      downAccum = 0;
+      upAccum += -delta;
+      if (isHidden && upAccum >= UP_SHOW_DISTANCE) {
+        setNavHidden(false);
+        upAccum = 0;
+      }
+    }
+  }
+
+  function scheduleScrollCheck() {
+    if (!rafId) {
+      rafId = window.requestAnimationFrame(onScrollFrame);
+    }
+  }
+
+  window.addEventListener('scroll', scheduleScrollCheck, { passive: true });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth >= MOBILE_BP) {
+      resetNavVisible();
+    }
+  }, { passive: true });
+
+  // Khi bấm chuyển tab -> tự động trồi thanh menu lên nhẹ nhàng
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('[data-tab]')) {
+      setTimeout(resetNavVisible, 60);
+    }
+  }, { passive: true });
+})();
+

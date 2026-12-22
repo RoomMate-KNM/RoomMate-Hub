@@ -606,13 +606,15 @@ textarea:focus {
   padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
 }
 
+main.safe-pb,
 .safe-pb {
-  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 16px)) !important;
 }
 
 @media (min-width: 1024px) {
+  main.safe-pb,
   .safe-pb {
-    padding-bottom: 2.5rem;
+    padding-bottom: 2.5rem !important;
   }
 }
 
@@ -1852,3 +1854,43 @@ body.dark-theme .rmh-mobile-nav-wrap::after {
     --toggle-size: 10px;
   }
 }
+
+/* ==========================================================================
+   Smooth Auto-Hide / Auto-Reveal Mobile Bottom Navigation (GPU-composited)
+   - Vuốt xuống: lướt xuống ẩn nhanh gọn (240ms)
+   - Vuốt lên  : trồi lên êm mượt kiểu spring-settle (340ms)
+   ========================================================================== */
+@media (max-width: 1023px) {
+  #mobileNav {
+    will-change: transform, opacity;
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition:
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  #mobileNav.nav-scroll-hidden {
+    transform: translate3d(0, calc(100% + 18px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #mobileNav,
+    #mobileNav.nav-scroll-hidden {
+      transition: opacity 150ms ease !important;
+      transform: translate3d(0, 0, 0) !important;
+    }
+    #mobileNav.nav-scroll-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  }
+}
+
