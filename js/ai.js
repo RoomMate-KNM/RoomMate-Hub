@@ -360,7 +360,10 @@ async function askGeminiAI(question, historyTurns = []) {
       return { ok: false, reason: (json && json.error) || `HTTP ${res.status}` };
     }
     const replyText = String(json.reply).trim();
-    return { ok: true, text: replyText, html: formatAiMarkdownToHtml(replyText), source: 'gemini_proxy' };
+    if (json.provider === 'claude') {
+      console.info('[RoomMate AI] Gemini tạm hết/quá tải -> đã tự chuyển sang Claude:', json.model);
+    }
+    return { ok: true, text: replyText, html: formatAiMarkdownToHtml(replyText), source: json.provider || 'gemini_proxy' };
   } catch (err) {
     return { ok: false, reason: err && err.name === 'AbortError' ? 'timeout' : String(err || 'network_error') };
   } finally {

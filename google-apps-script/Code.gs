@@ -970,17 +970,99 @@ function handleGetRoom_(data) {
 // 11. PROXY GỌI GEMINI API BẢO MẬT (ĐỌC GEMINI_API_KEY TỪ SCRIPT PROPERTIES)
 // ============================================================================
 
+function callClaudeFallback_(apiKey, claudeModel, claudeBaseUrl, systemText, geminiContents, maxTokens) {
+  // Chuyển định dạng contents của Gemini -> messages chuẩn Anthropic (user/assistant xen kẽ, bắt đầu bằng user)
+  const messages = [];
+  (Array.isArray(geminiContents) ? geminiContents : []).forEach(function (turn) {
+    if (!turn) return;
+    const role = turn.role === 'model' || turn.role === 'assistant' ? 'assistant' : 'user';
+    const text = Array.isArray(turn.parts)
+      ? turn.parts.map(function (p) { return (p && p.text) || ''; }).join('').trim()
+      : String(turn.content || turn.text || '').trim();
+    if (!text) return;
+    if (messages.length && messages[messages.length - 1].role === role) {
+      messages[messages.length - 1].content += '\n' + text;
+    } else {
+      messages.push({ role: role, content: text });
+    }
+  });
+  while (messages.length && messages[0].role !== 'user') {
+    messages.shift();
+  }
+  if (!messages.length) {
+    return { ok: false, error: 'Nội dung câu hỏi trống.' };
+  }
+
+  const payload = {
+    model: claudeModel,
+    max_tokens: maxTokens,
+    messages: messages
+  };
+  if (systemText) {
+    payload.system = systemText;
+  }
+
+  const base = String(claudeBaseUrl || '').replace(/\/+$/, '');
+  const endpoint = base ? (base + '/v1/messages') : 'https://api.anthropic.com/v1/messages';
+  const response = UrlFetchApp.fetch(endpoint, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: {
+      'x-api-key': apiKey,
+      'Authorization': 'Bearer ' + apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+
+  const status = response.getResponseCode();
+  const rawBody = response.getContentText() || '{}';
+  let parsed = {};
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch (e) {
+    return { ok: false, error: 'Phản hồi Claude không hợp lệ (HTTP ' + status + ').' };
+  }
+
+  if (status < 200 || status >= 300) {
+    const errMsg = (parsed.error && parsed.error.message) || ('Claude HTTP ' + status);
+    return { ok: false, error: errMsg };
+  }
+
+  const blocks = Array.isArray(parsed.content) ? parsed.content : [];
+  const replyText = blocks
+    .filter(function (b) { return b && b.type === 'text' && b.text; })
+    .map(function (b) { return b.text; })
+    .join('')
+    .trim();
+
+  if (!replyText) {
+    return { ok: false, error: 'Claude không trả về nội dung.' };
+  }
+  return { ok: true, reply: replyText, model: claudeModel, provider: 'claude' };
+}
+
 function handleAiChat_(data) {
   const props = PropertiesService.getScriptProperties();
-  const apiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
-  if (!apiKey) {
-    return { ok: false, error: 'Chưa cấu hình GEMINI_API_KEY trong Script Properties của Apps Script.' };
+  const geminiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
+  const claudeKey = String(props.getProperty('CLAUDE_API_KEY') || '').trim();
+
+  if (!geminiKey && !claudeKey) {
+    return { ok: false, error: 'Chưa cấu hình GEMINI_API_KEY hoặc CLAUDE_API_KEY trong Script Properties của Apps Script.' };
   }
 
   // Ưu tiên GEMINI_MODEL trong Script Properties để đổi model không cần sửa code web
   const serverModel = String(props.getProperty('GEMINI_MODEL') || '').replace(/[^a-zA-Z0-9._-]/g, '').trim();
   const clientModel = String((data && (data.model || data.fallbackModel)) || '').replace(/[^a-zA-Z0-9._-]/g, '').trim();
   const model = serverModel || clientModel || 'gemini-3.5-flash-lite';
+
+  // Tự động nhận diện key Beeknoee (sk-bee...) hay Anthropic gốc (sk-ant...)
+  const isBeeknoeeKey = claudeKey.indexOf('sk-bee') === 0;
+  const defaultClaudeBase = isBeeknoeeKey ? 'https://platform.beeknoee.com/api' : 'https://api.anthropic.com';
+  const claudeBaseUrl = String(props.getProperty('CLAUDE_BASE_URL') || defaultClaudeBase).trim();
+  const defaultClaudeModel = isBeeknoeeKey ? 'claude-haiku-4-5-20251001' : 'claude-haiku-5-5';
+  const claudeModel = String(props.getProperty('CLAUDE_MODEL') || defaultClaudeModel).replace(/[^a-zA-Z0-9._-]/g, '').trim() || defaultClaudeModel;
 
   const serverSkill = String(props.getProperty('GEMINI_SKILL') || '').trim();
   const clientSystem = String((data && data.systemInstruction) || '').trim();
@@ -992,68 +1074,91 @@ function handleAiChat_(data) {
     ? data.contents
     : [{ role: 'user', parts: [{ text: String((data && data.question) || '').trim() }] }];
 
-  // Làm sạch generationConfig: bỏ temperature/topP/topK (deprecated) & ép thinkingConfig tiết kiệm token
   const rawGen = (data && data.generationConfig && typeof data.generationConfig === 'object')
     ? data.generationConfig
     : {};
   const maxOut = Number(rawGen.maxOutputTokens);
   const safeMaxOut = isFinite(maxOut) && maxOut > 0 ? Math.min(Math.round(maxOut), 1024) : 512;
-  const mLower = model.toLowerCase();
-  const noMinimal = mLower.indexOf('3.8-flash') !== -1 ||
-    mLower.indexOf('3.7-flash') !== -1 ||
-    mLower.indexOf('4-hydrogen') !== -1 ||
-    mLower.indexOf('4-carbon') !== -1 ||
-    mLower.indexOf('4-neon') !== -1 ||
-    mLower.indexOf('3.1-pro') !== -1;
 
-  let thinkingLevel = String(
-    (rawGen.thinkingConfig && rawGen.thinkingConfig.thinkingLevel) || 'MINIMAL'
-  ).toUpperCase();
-  if (noMinimal && thinkingLevel === 'MINIMAL') {
-    thinkingLevel = 'LOW';
-  }
+  let geminiErr = '';
 
-  const payload = {
-    contents: contents,
-    generationConfig: {
-      maxOutputTokens: safeMaxOut,
-      thinkingConfig: { thinkingLevel: thinkingLevel }
+  // 1. Thử gọi Gemini trước (nếu có GEMINI_API_KEY)
+  if (geminiKey) {
+    const mLower = model.toLowerCase();
+    const noMinimal = mLower.indexOf('3.8-flash') !== -1 ||
+      mLower.indexOf('3.7-flash') !== -1 ||
+      mLower.indexOf('4-hydrogen') !== -1 ||
+      mLower.indexOf('4-carbon') !== -1 ||
+      mLower.indexOf('4-neon') !== -1 ||
+      mLower.indexOf('3.1-pro') !== -1;
+
+    let thinkingLevel = String(
+      (rawGen.thinkingConfig && rawGen.thinkingConfig.thinkingLevel) || 'MINIMAL'
+    ).toUpperCase();
+    if (noMinimal && thinkingLevel === 'MINIMAL') {
+      thinkingLevel = 'LOW';
     }
-  };
-  if (systemText) {
-    payload.systemInstruction = { parts: [{ text: systemText }] };
+
+    const payload = {
+      contents: contents,
+      generationConfig: {
+        maxOutputTokens: safeMaxOut,
+        thinkingConfig: { thinkingLevel: thinkingLevel }
+      }
+    };
+    if (systemText) {
+      payload.systemInstruction = { parts: [{ text: systemText }] };
+    }
+
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(geminiKey);
+
+    try {
+      const response = UrlFetchApp.fetch(url, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+
+      const status = response.getResponseCode();
+      const rawBody = response.getContentText() || '{}';
+      let parsed = {};
+      try {
+        parsed = JSON.parse(rawBody);
+      } catch (e) {
+        geminiErr = 'Phản hồi Gemini không hợp lệ (HTTP ' + status + ').';
+      }
+
+      if (!geminiErr && status >= 200 && status < 300) {
+        const parts = (((parsed.candidates || [])[0] || {}).content || {}).parts || [];
+        const replyText = parts.map(function (p) { return p.text || ''; }).join('').trim();
+        if (replyText) {
+          return { ok: true, reply: replyText, model: model, provider: 'gemini' };
+        }
+        geminiErr = 'Gemini không trả về nội dung.';
+      } else if (!geminiErr) {
+        geminiErr = (parsed.error && parsed.error.message) || ('Gemini HTTP ' + status);
+      }
+    } catch (err) {
+      geminiErr = String(err || 'Gemini fetch error');
+    }
+  } else {
+    geminiErr = 'Chưa có GEMINI_API_KEY';
   }
 
-  // Google AI Studio cấp key dạng AQ. hoặc AIza..., đều gọi qua generativelanguage.googleapis.com/v1beta
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
-
-  const response = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-
-  const status = response.getResponseCode();
-  const rawBody = response.getContentText() || '{}';
-  let parsed = {};
-  try {
-    parsed = JSON.parse(rawBody);
-  } catch (e) {
-    return { ok: false, error: 'Phản hồi Gemini không hợp lệ (HTTP ' + status + ').' };
+  // 2. Nếu Gemini hết hạn mức / quá tải / lỗi -> tự động chuyển sang Claude Haiku 5.5
+  if (claudeKey) {
+    const claudeRes = callClaudeFallback_(claudeKey, claudeModel, claudeBaseUrl, systemText, contents, safeMaxOut);
+    if (claudeRes.ok) {
+      claudeRes.fallbackFrom = geminiErr;
+      return claudeRes;
+    }
+    return {
+      ok: false,
+      error: 'Gemini lỗi (' + geminiErr + ') | Claude dự phòng cũng lỗi (' + claudeRes.error + ')'
+    };
   }
 
-  if (status < 200 || status >= 300) {
-    const errMsg = (parsed.error && parsed.error.message) || ('Gemini HTTP ' + status);
-    return { ok: false, error: errMsg };
-  }
-
-  const parts = (((parsed.candidates || [])[0] || {}).content || {}).parts || [];
-  const replyText = parts.map(function (p) { return p.text || ''; }).join('').trim();
-  if (!replyText) {
-    return { ok: false, error: 'Gemini không trả về nội dung.' };
-  }
-
-  return { ok: true, reply: replyText, model: model };
+  return { ok: false, error: geminiErr || 'Không thể gọi Gemini API.' };
 }

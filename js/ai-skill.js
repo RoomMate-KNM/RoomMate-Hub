@@ -5,7 +5,9 @@
    1. Không dán API Key vào web công khai. Mở Google Apps Script (Code.gs) ->
       Cài đặt dự án (Project Settings) -> Thuộc tính tập lệnh (Script Properties):
         - GEMINI_API_KEY : AIza... (hoặc AQ...)
-        - GEMINI_MODEL   : gemini-3.5-flash-lite  (tùy chọn — sẽ được ưu tiên hơn model phía web)
+        - GEMINI_MODEL   : gemini-3.5-flash-lite  (tùy chọn — ưu tiên hơn model phía web)
+        - CLAUDE_API_KEY : sk-bee-... / sk-ant-... (tùy chọn — tự động nhận Beeknoee hoặc Anthropic khi Gemini hết token)
+        - CLAUDE_MODEL   : claude-haiku-4-5-20251001 (tùy chọn — mặc định Haiku tiết kiệm nhất)
       Sau đó Triển khai (Deploy) lại phiên bản mới.
    2. Nếu chỉ test nhanh trên máy cá nhân, có thể dán key vào directApiKey bên dưới.
    ========================================================================== */
