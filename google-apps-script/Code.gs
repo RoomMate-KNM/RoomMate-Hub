@@ -967,8 +967,53 @@ function handleGetRoom_(data) {
 }
 
 // ============================================================================
-// 11. PROXY GỌI GEMINI API BẢO MẬT (ĐỌC GEMINI_API_KEY TỪ SCRIPT PROPERTIES)
+// 11. PROXY GỌI AI BẢO MẬT: XOAY VÒNG TỐI ĐA 5 GEMINI KEY -> DỰ PHÒNG CLAUDE
 // ============================================================================
+
+function getConfiguredGeminiKeys_(props) {
+  const list = [];
+  const seen = {};
+
+  function addKey(label, rawVal) {
+    const k = String(rawVal || '').trim();
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    list.push({ label: label, key: k });
+  }
+
+  // Hỗ trợ đặt tên riêng từng dòng: GEMINI_API_KEY (số 1) và GEMINI_API_KEY_2 .. GEMINI_API_KEY_5 (mở rộng tới 10)
+  addKey('GEMINI_API_KEY', props.getProperty('GEMINI_API_KEY'));
+  for (let i = 1; i <= 10; i++) {
+    addKey('GEMINI_API_KEY_' + i, props.getProperty('GEMINI_API_KEY_' + i));
+  }
+
+  // Hỗ trợ thêm dạng gộp danh sách trong GEMINI_API_KEYS (cách nhau bằng dấu phẩy hoặc xuống dòng)
+  const bulk = String(props.getProperty('GEMINI_API_KEYS') || '').trim();
+  if (bulk) {
+    bulk.split(/[\s,;]+/).forEach(function (part, idx) {
+      addKey('GEMINI_API_KEYS[' + (idx + 1) + ']', part);
+    });
+  }
+
+  return list;
+}
+
+function getKeyCooldownCacheName_(apiKey) {
+  const clean = String(apiKey || '').replace(/[^a-zA-Z0-9]/g, '');
+  const head = clean.slice(0, 6);
+  const tail = clean.slice(-8);
+  return 'gem_cd_' + head + '_' + tail;
+}
+
+function isGeminiQuotaOrKeyError_(status, errMsg) {
+  if (status === 429 || status === 401 || status === 403) return true;
+  const low = String(errMsg || '').toLowerCase();
+  return low.indexOf('quota') !== -1 ||
+    low.indexOf('resource_exhausted') !== -1 ||
+    low.indexOf('rate limit') !== -1 ||
+    low.indexOf('api key not valid') !== -1 ||
+    low.indexOf('api_key_invalid') !== -1;
+}
 
 function callClaudeFallback_(apiKey, claudeModel, claudeBaseUrl, systemText, geminiContents, maxTokens) {
   // Chuyển định dạng contents của Gemini -> messages chuẩn Anthropic (user/assistant xen kẽ, bắt đầu bằng user)
@@ -1040,16 +1085,23 @@ function callClaudeFallback_(apiKey, claudeModel, claudeBaseUrl, systemText, gem
   if (!replyText) {
     return { ok: false, error: 'Claude không trả về nội dung.' };
   }
-  return { ok: true, reply: replyText, model: claudeModel, provider: 'claude' };
+  return {
+    ok: true,
+    reply: replyText,
+    model: claudeModel,
+    provider: 'claude',
+    keySlot: 'CLAUDE_API_KEY',
+    usage: parsed.usage || null
+  };
 }
 
 function handleAiChat_(data) {
   const props = PropertiesService.getScriptProperties();
-  const geminiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
+  const geminiKeys = getConfiguredGeminiKeys_(props);
   const claudeKey = String(props.getProperty('CLAUDE_API_KEY') || '').trim();
 
-  if (!geminiKey && !claudeKey) {
-    return { ok: false, error: 'Chưa cấu hình GEMINI_API_KEY hoặc CLAUDE_API_KEY trong Script Properties của Apps Script.' };
+  if (!geminiKeys.length && !claudeKey) {
+    return { ok: false, error: 'Chưa cấu hình GEMINI_API_KEY (1..5) hoặc CLAUDE_API_KEY trong Script Properties của Apps Script.' };
   }
 
   // Ưu tiên GEMINI_MODEL trong Script Properties để đổi model không cần sửa code web
@@ -1061,7 +1113,7 @@ function handleAiChat_(data) {
   const isBeeknoeeKey = claudeKey.indexOf('sk-bee') === 0;
   const defaultClaudeBase = isBeeknoeeKey ? 'https://platform.beeknoee.com/api' : 'https://api.anthropic.com';
   const claudeBaseUrl = String(props.getProperty('CLAUDE_BASE_URL') || defaultClaudeBase).trim();
-  const defaultClaudeModel = isBeeknoeeKey ? 'claude-haiku-4-5-20251001' : 'claude-haiku-5-5';
+  const defaultClaudeModel = 'claude-haiku-5-5';
   const claudeModel = String(props.getProperty('CLAUDE_MODEL') || defaultClaudeModel).replace(/[^a-zA-Z0-9._-]/g, '').trim() || defaultClaudeModel;
 
   const serverSkill = String(props.getProperty('GEMINI_SKILL') || '').trim();
@@ -1080,10 +1132,10 @@ function handleAiChat_(data) {
   const maxOut = Number(rawGen.maxOutputTokens);
   const safeMaxOut = isFinite(maxOut) && maxOut > 0 ? Math.min(Math.round(maxOut), 1024) : 512;
 
-  let geminiErr = '';
+  const geminiErrors = [];
 
-  // 1. Thử gọi Gemini trước (nếu có GEMINI_API_KEY)
-  if (geminiKey) {
+  // 1. Ưu tiên gọi lần lượt toàn bộ các Gemini API Key (1 -> 5) trước khi dùng Claude
+  if (geminiKeys.length) {
     const mLower = model.toLowerCase();
     const noMinimal = mLower.indexOf('3.8-flash') !== -1 ||
       mLower.indexOf('3.7-flash') !== -1 ||
@@ -1110,55 +1162,87 @@ function handleAiChat_(data) {
       payload.systemInstruction = { parts: [{ text: systemText }] };
     }
 
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-      encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(geminiKey);
+    const payloadStr = JSON.stringify(payload);
+    const cache = CacheService.getScriptCache();
 
-    try {
-      const response = UrlFetchApp.fetch(url, {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
+    for (let i = 0; i < geminiKeys.length; i++) {
+      const item = geminiKeys[i];
+      const cdKey = getKeyCooldownCacheName_(item.key);
+      if (cache.get(cdKey)) {
+        geminiErrors.push(item.label + ': đang tạm nghỉ vì hết hạn mức/lỗi gần đây');
+        continue;
+      }
 
-      const status = response.getResponseCode();
-      const rawBody = response.getContentText() || '{}';
-      let parsed = {};
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(item.key);
+
+      let singleErr = '';
+      let status = 0;
+
       try {
-        parsed = JSON.parse(rawBody);
-      } catch (e) {
-        geminiErr = 'Phản hồi Gemini không hợp lệ (HTTP ' + status + ').';
+        const response = UrlFetchApp.fetch(url, {
+          method: 'post',
+          contentType: 'application/json',
+          payload: payloadStr,
+          muteHttpExceptions: true
+        });
+
+        status = response.getResponseCode();
+        const rawBody = response.getContentText() || '{}';
+        let parsed = {};
+        try {
+          parsed = JSON.parse(rawBody);
+        } catch (e) {
+          singleErr = 'Phản hồi Gemini không hợp lệ (HTTP ' + status + ')';
+        }
+
+        if (!singleErr && status >= 200 && status < 300) {
+          const parts = (((parsed.candidates || [])[0] || {}).content || {}).parts || [];
+          const replyText = parts.map(function (p) { return p.text || ''; }).join('').trim();
+          if (replyText) {
+            return {
+              ok: true,
+              reply: replyText,
+              model: model,
+              provider: 'gemini',
+              keySlot: item.label,
+              triedGeminiKeys: i + 1,
+              usage: parsed.usageMetadata || null
+            };
+          }
+          singleErr = 'Gemini không trả về nội dung';
+        } else if (!singleErr) {
+          singleErr = (parsed.error && parsed.error.message) || ('Gemini HTTP ' + status);
+        }
+      } catch (err) {
+        singleErr = String(err || 'Gemini fetch error');
       }
 
-      if (!geminiErr && status >= 200 && status < 300) {
-        const parts = (((parsed.candidates || [])[0] || {}).content || {}).parts || [];
-        const replyText = parts.map(function (p) { return p.text || ''; }).join('').trim();
-        if (replyText) {
-          return { ok: true, reply: replyText, model: model, provider: 'gemini' };
-        }
-        geminiErr = 'Gemini không trả về nội dung.';
-      } else if (!geminiErr) {
-        geminiErr = (parsed.error && parsed.error.message) || ('Gemini HTTP ' + status);
+      // Nếu key bị 429/hết quota/sai key -> tạm bỏ qua key này 90 giây để các lượt chat tiếp theo nhảy thẳng sang key kế tiếp thật nhanh
+      if (isGeminiQuotaOrKeyError_(status, singleErr)) {
+        cache.put(cdKey, '1', 90);
       }
-    } catch (err) {
-      geminiErr = String(err || 'Gemini fetch error');
+      geminiErrors.push(item.label + ': ' + singleErr);
     }
   } else {
-    geminiErr = 'Chưa có GEMINI_API_KEY';
+    geminiErrors.push('Chưa có GEMINI_API_KEY');
   }
 
-  // 2. Nếu Gemini hết hạn mức / quá tải / lỗi -> tự động chuyển sang Claude Haiku 5.5
+  const geminiSummary = geminiErrors.join(' ; ');
+
+  // 2. Chỉ khi TOÀN BỘ các key Gemini đều hết token/lỗi -> mới tự động chuyển sang API bên thứ 3 (Claude)
   if (claudeKey) {
     const claudeRes = callClaudeFallback_(claudeKey, claudeModel, claudeBaseUrl, systemText, contents, safeMaxOut);
     if (claudeRes.ok) {
-      claudeRes.fallbackFrom = geminiErr;
+      claudeRes.fallbackFrom = geminiSummary;
+      claudeRes.triedGeminiKeys = geminiKeys.length;
       return claudeRes;
     }
     return {
       ok: false,
-      error: 'Gemini lỗi (' + geminiErr + ') | Claude dự phòng cũng lỗi (' + claudeRes.error + ')'
+      error: 'Cả ' + geminiKeys.length + ' key Gemini đều lỗi (' + geminiSummary + ') | Claude dự phòng cũng lỗi (' + claudeRes.error + ')'
     };
   }
 
-  return { ok: false, error: geminiErr || 'Không thể gọi Gemini API.' };
+  return { ok: false, error: geminiSummary || 'Không thể gọi Gemini API.' };
 }

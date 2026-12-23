@@ -361,9 +361,19 @@ async function askGeminiAI(question, historyTurns = []) {
     }
     const replyText = String(json.reply).trim();
     if (json.provider === 'claude') {
-      console.info('[RoomMate AI] Gemini tạm hết/quá tải -> đã tự chuyển sang Claude:', json.model);
+      console.info('[RoomMate AI] Toàn bộ key Gemini tạm hết/quá tải -> đã tự chuyển sang Claude:', json.model);
+    } else if (json.keySlot && json.keySlot !== 'GEMINI_API_KEY') {
+      console.info('[RoomMate AI] Đã tự chuyển sang key Gemini dự phòng:', json.keySlot, json.model);
     }
-    return { ok: true, text: replyText, html: formatAiMarkdownToHtml(replyText), source: json.provider || 'gemini_proxy' };
+    return {
+      ok: true,
+      text: replyText,
+      html: formatAiMarkdownToHtml(replyText),
+      source: json.provider || 'gemini_proxy',
+      model: json.model || model,
+      keySlot: json.keySlot || null,
+      usage: json.usage || null
+    };
   } catch (err) {
     return { ok: false, reason: err && err.name === 'AbortError' ? 'timeout' : String(err || 'network_error') };
   } finally {
