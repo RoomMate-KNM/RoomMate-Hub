@@ -66,7 +66,10 @@ function doPost(e) {
     }
 
     const warnings = [];
-    const needsSheetLock = ['private_feedback', 'sync_all', 'sync_schedule', 'monthly_fund_report', 'save_room', 'register_user', 'update_user_room', 'reset_user_password'].indexOf(event) !== -1;
+    const supabaseActive = !!getSupabaseConfig_();
+    const sheetOnlyLockEvents = ['private_feedback', 'sync_all', 'sync_schedule', 'monthly_fund_report'];
+    const hybridLockEvents = ['save_room', 'register_user', 'update_user_room', 'reset_user_password'];
+    const needsSheetLock = sheetOnlyLockEvents.indexOf(event) !== -1 || (!supabaseActive && hybridLockEvents.indexOf(event) !== -1);
     const lock = needsSheetLock ? LockService.getScriptLock() : null;
     if (lock) lock.waitLock(15000);
     try {
@@ -1117,6 +1120,334 @@ function stringifyRoomSafely_(roomObj) {
   return json;
 }
 
+// ============================================================================
+// 10A. KẾT NỐI SUPABASE POSTGRESQL (ƯU TIÊN NẾU CÓ SUPABASE_URL & SERVICE_ROLE_KEY)
+// ============================================================================
+
+function getSupabaseConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  const url = String(props.getProperty('SUPABASE_URL') || '').trim().replace(/\/+$/, '');
+  const key = String(
+    props.getProperty('SUPABASE_SERVICE_ROLE_KEY') ||
+    props.getProperty('SUPABASE_SECRET_KEY') ||
+    ''
+  ).trim();
+  if (!url || !key) return null;
+  return { url: url, key: key };
+}
+
+function supabaseRequest_(cfg, method, pathAndQuery, bodyObj, extraHeaders) {
+  const headers = Object.assign({
+    'apikey': cfg.key,
+    'Authorization': 'Bearer ' + cfg.key,
+    'Content-Type': 'application/json'
+  }, extraHeaders || {});
+  const opts = {
+    method: String(method || 'get').toLowerCase(),
+    headers: headers,
+    muteHttpExceptions: true
+  };
+  if (bodyObj !== undefined && bodyObj !== null) {
+    opts.payload = JSON.stringify(bodyObj);
+  }
+  const resp = UrlFetchApp.fetch(cfg.url + '/rest/v1/' + pathAndQuery, opts);
+  const status = resp.getResponseCode();
+  const raw = resp.getContentText() || '';
+  let parsed = null;
+  if (raw) {
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = raw; }
+  }
+  return { ok: status >= 200 && status < 300, status: status, data: parsed, raw: raw };
+}
+
+function handleSaveRoomSupabase_(cfg, roomCode, incomingRoom, baseVersion, updatedBy, deletedIds, hasFullState) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const getRes = supabaseRequest_(
+      cfg,
+      'get',
+      'rm_rooms?select=room_code,room_name,payment_due_day,version,members,room_state&room_code=eq.' + encodeURIComponent(roomCode) + '&limit=1'
+    );
+    if (!getRes.ok) {
+      return { ok: false, error: 'Lỗi đọc phòng từ Supabase (HTTP ' + getRes.status + ').' };
+    }
+    const rows = Array.isArray(getRes.data) ? getRes.data : [];
+
+    if (!rows.length) {
+      incomingRoom.version = 1;
+      const cleanNew = sanitizeRoomForSheet_(incomingRoom);
+      const ins = supabaseRequest_(cfg, 'post', 'rm_rooms', {
+        room_code: roomCode,
+        room_name: cleanNew.roomName || 'Phòng của tôi',
+        payment_due_day: Number(cleanNew.paymentDueDay || 5),
+        version: 1,
+        members: cleanNew.members || [],
+        room_state: cleanNew,
+        updated_by: updatedBy
+      }, { 'Prefer': 'return=representation' });
+      if (ins.ok) {
+        return { ok: true, storage: 'supabase', roomCode: roomCode, created: true, version: 1, merged: false };
+      }
+      if (ins.status === 409 && attempt === 0) continue; // Phòng vừa được tạo đồng thời -> đọc lại để gộp
+      return { ok: false, error: 'Lỗi tạo phòng trên Supabase (HTTP ' + ins.status + ').' };
+    }
+
+    const row = rows[0];
+    const serverVersion = Number(row.version || 1);
+    const serverRoom = (row.room_state && typeof row.room_state === 'object' && Object.keys(row.room_state).length)
+      ? row.room_state
+      : {
+          roomCode: roomCode,
+          roomName: row.room_name || 'Phòng của tôi',
+          paymentDueDay: Number(row.payment_due_day || 5),
+          members: Array.isArray(row.members) ? row.members : []
+        };
+
+    let finalRoom = incomingRoom;
+    let merged = false;
+    if ((baseVersion > 0 && baseVersion < serverVersion) || !hasFullState || attempt > 0) {
+      finalRoom = mergeRoomStates_(serverRoom, incomingRoom, deletedIds);
+      merged = (baseVersion > 0 && baseVersion < serverVersion) || attempt > 0;
+    }
+
+    const nextVersion = serverVersion + 1;
+    finalRoom.version = nextVersion;
+    const cleanFinal = sanitizeRoomForSheet_(finalRoom);
+
+    // Optimistic locking: chỉ cập nhật nếu version trên Supabase vẫn bằng serverVersion
+    const patch = supabaseRequest_(
+      cfg,
+      'patch',
+      'rm_rooms?room_code=eq.' + encodeURIComponent(roomCode) + '&version=eq.' + serverVersion,
+      {
+        room_name: cleanFinal.roomName || 'Phòng của tôi',
+        payment_due_day: Number(cleanFinal.paymentDueDay || 5),
+        version: nextVersion,
+        members: cleanFinal.members || [],
+        room_state: cleanFinal,
+        updated_by: updatedBy
+      },
+      { 'Prefer': 'return=representation' }
+    );
+    if (!patch.ok) {
+      return { ok: false, error: 'Lỗi lưu phòng lên Supabase (HTTP ' + patch.status + ').' };
+    }
+    const updatedRows = Array.isArray(patch.data) ? patch.data : [];
+    if (updatedRows.length > 0) {
+      const resp = { ok: true, storage: 'supabase', roomCode: roomCode, updated: true, version: nextVersion, merged: merged };
+      if (merged) resp.room = cleanFinal;
+      return resp;
+    }
+    // Nếu updatedRows rỗng -> vừa có người khác lưu trong cùng 1 mili-giây -> lặp lần 2 để tự động gộp
+  }
+  return { ok: false, error: 'Phòng đang có quá nhiều thao tác đồng thời, vui lòng thử lại sau 1 giây.' };
+}
+
+function handleGetRoomSupabase_(cfg, roomCode, sinceVersion) {
+  const res = supabaseRequest_(
+    cfg,
+    'get',
+    'rm_rooms?select=room_code,room_name,payment_due_day,version,members,room_state&room_code=eq.' + encodeURIComponent(roomCode) + '&limit=1'
+  );
+  if (!res.ok) {
+    return { ok: false, error: 'Lỗi tải phòng từ Supabase (HTTP ' + res.status + ').' };
+  }
+  const rows = Array.isArray(res.data) ? res.data : [];
+  if (!rows.length) {
+    return { ok: false, error: 'Không tìm thấy mã phòng ' + roomCode + ' trên Supabase.' };
+  }
+  const row = rows[0];
+  const serverVersion = Number(row.version || 1);
+  if (sinceVersion > 0 && sinceVersion >= serverVersion) {
+    return { ok: true, storage: 'supabase', unchanged: true, version: serverVersion, roomCode: roomCode };
+  }
+  const fullRoom = (row.room_state && typeof row.room_state === 'object' && Object.keys(row.room_state).length)
+    ? Object.assign({}, row.room_state, { roomCode: roomCode, version: serverVersion })
+    : {
+        roomCode: roomCode,
+        roomName: row.room_name || 'Phòng của tôi',
+        paymentDueDay: Number(row.payment_due_day || 5),
+        members: Array.isArray(row.members) ? row.members : [],
+        version: serverVersion
+      };
+  return { ok: true, storage: 'supabase', version: serverVersion, room: fullRoom };
+}
+
+function handleRegisterUserSupabase_(cfg, data) {
+  const phone = normalizePhoneServer_(data.phone);
+  const email = String(data.email || '').trim().toLowerCase();
+  const name = String(data.name || '').trim();
+  const userId = String(data.id || ('u_' + Date.now())).trim();
+  const passwordHash = String(data.passwordHash || '').trim();
+  const passwordSalt = String(data.passwordSalt || '').trim();
+  const roomCode = data.roomCode ? normalizeRoomCode_(data.roomCode) : '';
+  const emailVerified = !!data.emailVerified;
+  const upsertIfMissing = !!data.upsertIfMissing;
+
+  if (!phone || !name || !passwordHash || !passwordSalt) {
+    return { ok: false, error: 'Thiếu thông tin đăng ký bắt buộc.' };
+  }
+
+  const checkPhone = supabaseRequest_(
+    cfg,
+    'get',
+    'rm_users?select=id,name,phone,email,email_verified,room_code&phone=eq.' + encodeURIComponent(phone) + '&limit=1'
+  );
+  if (checkPhone.ok && Array.isArray(checkPhone.data) && checkPhone.data.length) {
+    const u = checkPhone.data[0];
+    if (upsertIfMissing) {
+      return {
+        ok: true,
+        storage: 'supabase',
+        existed: true,
+        user: {
+          id: u.id,
+          name: u.name,
+          phone: u.phone,
+          email: u.email || '',
+          emailVerified: !!u.email_verified,
+          roomCode: u.room_code || ''
+        }
+      };
+    }
+    return { ok: false, error: 'Số điện thoại này đã được đăng ký tài khoản trên hệ thống.' };
+  }
+
+  if (email) {
+    const checkEmail = supabaseRequest_(
+      cfg,
+      'get',
+      'rm_users?select=id&email=ilike.' + encodeURIComponent(email) + '&limit=1'
+    );
+    if (checkEmail.ok && Array.isArray(checkEmail.data) && checkEmail.data.length) {
+      if (upsertIfMissing) return { ok: true, storage: 'supabase', existed: true };
+      return { ok: false, error: 'Email này đã được đăng ký cho tài khoản khác.' };
+    }
+  }
+
+  const ins = supabaseRequest_(cfg, 'post', 'rm_users', {
+    id: userId,
+    name: name,
+    phone: phone,
+    email: email || null,
+    email_verified: emailVerified,
+    room_code: roomCode,
+    password_hash: passwordHash,
+    password_salt: passwordSalt
+  }, { 'Prefer': 'return=representation' });
+
+  if (!ins.ok) {
+    if (ins.status === 409) {
+      return { ok: false, error: 'Số điện thoại hoặc Email này đã được đăng ký.' };
+    }
+    return { ok: false, error: 'Lỗi lưu tài khoản lên Supabase (HTTP ' + ins.status + ').' };
+  }
+
+  return {
+    ok: true,
+    storage: 'supabase',
+    user: {
+      id: userId,
+      name: name,
+      phone: phone,
+      email: email,
+      emailVerified: emailVerified,
+      roomCode: roomCode
+    }
+  };
+}
+
+function handleLoginUserSupabase_(cfg, data) {
+  const phone = normalizePhoneServer_(data.phone);
+  const password = String(data.password || '');
+  if (!phone || !password) {
+    return { ok: false, error: 'Vui lòng nhập số điện thoại và mật khẩu.' };
+  }
+
+  const res = supabaseRequest_(
+    cfg,
+    'get',
+    'rm_users?select=id,name,phone,email,email_verified,room_code,password_hash,password_salt&phone=eq.' + encodeURIComponent(phone) + '&limit=1'
+  );
+  if (!res.ok) {
+    return { ok: false, error: 'Lỗi kiểm tra tài khoản trên Supabase (HTTP ' + res.status + ').' };
+  }
+  const rows = Array.isArray(res.data) ? res.data : [];
+  if (!rows.length) {
+    return { ok: false, code: 'not_found', error: 'Không tìm thấy tài khoản trên hệ thống.' };
+  }
+  const u = rows[0];
+  const computed = sha256SaltedServer_(password, u.password_salt || '');
+  if (!u.password_hash || computed !== u.password_hash) {
+    return { ok: false, code: 'wrong_password', error: 'Sai số điện thoại hoặc mật khẩu.' };
+  }
+
+  supabaseRequest_(cfg, 'patch', 'rm_users?id=eq.' + encodeURIComponent(u.id), {
+    last_login_at: new Date().toISOString()
+  });
+
+  return {
+    ok: true,
+    storage: 'supabase',
+    user: {
+      id: u.id,
+      name: u.name,
+      phone: u.phone,
+      email: u.email || '',
+      emailVerified: !!u.email_verified,
+      roomCode: String(u.room_code || '').trim().toUpperCase()
+    }
+  };
+}
+
+function handleUpdateUserRoomSupabase_(cfg, data) {
+  const phone = normalizePhoneServer_(data.phone);
+  const userId = String(data.userId || '').trim();
+  const roomCode = data.roomCode ? normalizeRoomCode_(data.roomCode) : '';
+  if (!phone && !userId) return { ok: false, error: 'Thiếu thông tin người dùng.' };
+
+  const filter = userId
+    ? ('id=eq.' + encodeURIComponent(userId))
+    : ('phone=eq.' + encodeURIComponent(phone));
+  const res = supabaseRequest_(cfg, 'patch', 'rm_users?' + filter, { room_code: roomCode });
+  if (!res.ok) return { ok: false, error: 'Lỗi cập nhật mã phòng trên Supabase.' };
+  return { ok: true, storage: 'supabase', roomCode: roomCode };
+}
+
+function handleFindUserForResetSupabase_(cfg, data) {
+  const raw = String(data.identifier || '').trim();
+  if (!raw) return { ok: false, error: 'Thiếu SĐT hoặc Email.' };
+  const isEmail = raw.indexOf('@') !== -1;
+  const query = isEmail
+    ? ('email=ilike.' + encodeURIComponent(raw.toLowerCase()))
+    : ('phone=eq.' + encodeURIComponent(normalizePhoneServer_(raw)));
+
+  const res = supabaseRequest_(cfg, 'get', 'rm_users?select=id,name,phone,email&' + query + '&limit=1');
+  if (!res.ok) return { ok: false, error: 'Lỗi tra cứu tài khoản trên Supabase.' };
+  const rows = Array.isArray(res.data) ? res.data : [];
+  if (!rows.length) return { ok: false, error: 'Không tìm thấy tài khoản trên hệ thống.' };
+  const u = rows[0];
+  return {
+    ok: true,
+    storage: 'supabase',
+    user: { id: u.id, name: u.name, phone: u.phone, email: u.email || '' }
+  };
+}
+
+function handleResetUserPasswordSupabase_(cfg, data) {
+  const phone = normalizePhoneServer_(data.phone);
+  const passwordHash = String(data.passwordHash || '').trim();
+  const passwordSalt = String(data.passwordSalt || '').trim();
+  if (!phone || !passwordHash || !passwordSalt) {
+    return { ok: false, error: 'Thiếu dữ liệu đặt lại mật khẩu.' };
+  }
+  const res = supabaseRequest_(cfg, 'patch', 'rm_users?phone=eq.' + encodeURIComponent(phone), {
+    password_hash: passwordHash,
+    password_salt: passwordSalt
+  });
+  if (!res.ok) return { ok: false, error: 'Lỗi đặt lại mật khẩu trên Supabase.' };
+  return { ok: true, storage: 'supabase' };
+}
+
 function handleSaveRoom_(data) {
   const roomCode = normalizeRoomCode_(data.roomCode);
   if (!roomCode || roomCode === 'DEFAULT') {
@@ -1155,6 +1486,11 @@ function handleSaveRoom_(data) {
   if (!incomingRoom.roomName) incomingRoom.roomName = String(data.roomName || 'Phòng của tôi').trim();
   if (!incomingRoom.paymentDueDay) incomingRoom.paymentDueDay = Number(data.paymentDueDay || 5);
   if (!Array.isArray(incomingRoom.members)) incomingRoom.members = incomingMembers;
+
+  const sb = getSupabaseConfig_();
+  if (sb) {
+    return handleSaveRoomSupabase_(sb, roomCode, incomingRoom, baseVersion, updatedBy, deletedIds, !!(data.roomState && typeof data.roomState === 'object'));
+  }
 
   const nowStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss');
   const values = sheet.getDataRange().getValues();
@@ -1224,6 +1560,10 @@ function handleGetRoom_(data) {
     return { ok: false, error: 'Mã phòng không hợp lệ.' };
   }
   const sinceVersion = Number(data.sinceVersion || 0);
+  const sb = getSupabaseConfig_();
+  if (sb) {
+    return handleGetRoomSupabase_(sb, roomCode, sinceVersion);
+  }
   const sheet = ensureRoomsSheetColumns_();
   const values = sheet.getDataRange().getValues();
   for (let i = 1; i < values.length; i++) {
@@ -1273,6 +1613,8 @@ function handleGetRoom_(data) {
 // ============================================================================
 
 function handleRegisterUser_(data) {
+  const sb = getSupabaseConfig_();
+  if (sb) return handleRegisterUserSupabase_(sb, data);
   const phone = normalizePhoneServer_(data.phone);
   const email = String(data.email || '').trim().toLowerCase();
   const name = String(data.name || '').trim();
@@ -1344,6 +1686,8 @@ function handleRegisterUser_(data) {
 }
 
 function handleLoginUser_(data) {
+  const sb = getSupabaseConfig_();
+  if (sb) return handleLoginUserSupabase_(sb, data);
   const phone = normalizePhoneServer_(data.phone);
   const password = String(data.password || '');
   if (!phone || !password) {
@@ -1382,6 +1726,8 @@ function handleLoginUser_(data) {
 }
 
 function handleUpdateUserRoom_(data) {
+  const sb = getSupabaseConfig_();
+  if (sb) return handleUpdateUserRoomSupabase_(sb, data);
   const phone = normalizePhoneServer_(data.phone);
   const userId = String(data.userId || '').trim();
   const roomCode = data.roomCode ? normalizeRoomCode_(data.roomCode) : '';
@@ -1401,6 +1747,8 @@ function handleUpdateUserRoom_(data) {
 }
 
 function handleFindUserForReset_(data) {
+  const sb = getSupabaseConfig_();
+  if (sb) return handleFindUserForResetSupabase_(sb, data);
   const raw = String(data.identifier || '').trim();
   if (!raw) return { ok: false, error: 'Thiếu SĐT hoặc Email.' };
   const isEmail = raw.indexOf('@') !== -1;
@@ -1428,6 +1776,8 @@ function handleFindUserForReset_(data) {
 }
 
 function handleResetUserPassword_(data) {
+  const sb = getSupabaseConfig_();
+  if (sb) return handleResetUserPasswordSupabase_(sb, data);
   const phone = normalizePhoneServer_(data.phone);
   const passwordHash = String(data.passwordHash || '').trim();
   const passwordSalt = String(data.passwordSalt || '').trim();
