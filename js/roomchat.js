@@ -25,9 +25,9 @@ function createDefaultRoomChatMessages() {
       createdAt: new Date().toISOString(),
       timeLabel: formatTimeNow(),
       dateIso: isoDate(0),
-      html:
-        'Chào cả phòng! Mình là <b>@RoomMateBot</b> — trợ lý AI của phòng trọ.<br>' +
-        'Mọi người có thể bấm các nút <b>Báo tiền đóng</b> / <b>Báo trực nhật</b> ở thanh trên, hoặc gõ <b>@RoomMateBot</b> kèm câu hỏi (VD: <i>@RoomMateBot ai chưa đóng tiền?</i>, <i>@RoomMateBot hôm nay ai trực nhật?</i>, <i>@RoomMateBot ghi note mua nước 20k</i>).'
+      text:
+        'Chào cả phòng! Mình là **@RoomMateBot** — trợ lý AI của phòng trọ.\n' +
+        'Mọi người có thể bấm các nút **Báo tiền đóng** / **Báo trực nhật** ở thanh trên, hoặc gõ **@RoomMateBot** (hoặc **@Bot**) kèm câu hỏi (VD: @RoomMateBot ai chưa đóng tiền?, @RoomMateBot hôm nay ai trực nhật?, @RoomMateBot ghi note mua nước 20k).'
     }
   ];
 }
@@ -160,21 +160,38 @@ function postChoresReportToChat(triggeredByBot = false) {
   }
 }
 
+function htmlToCleanBotText(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function pushBotReplyHtml(html) {
+  const cleanText = htmlToCleanBotText(html);
   pushRoomChatMessage({
     id: generateUid('rc_bot'),
     kind: 'bot_text',
     senderName: 'RoomMateBot',
     senderPhone: 'bot',
+    isBot: true,
     createdAt: new Date().toISOString(),
     timeLabel: formatTimeNow(),
     dateIso: isoDate(0),
-    html
+    text: cleanText
   });
 }
 
 async function handleRoomMateBotQuery(rawMessage) {
-  const cleaned = rawMessage.replace(/@RoomMateBot/gi, '').trim();
+  const cleaned = rawMessage.replace(/@(?:RoomMateBot|Bot)\b/gi, '').trim();
   const q = cleaned.toLowerCase();
 
   // 1. Lệnh ghi nhanh Note chi vặt ngay trong chat
@@ -236,11 +253,13 @@ async function handleRoomMateBotQuery(rawMessage) {
     }
 
     const ai = computeAIAnalysis();
-    const countUnpaid = ai.unpaidList.length;
+    const unpaidWithEmail = ai.unpaidList.filter(x => x.member && x.member.email && String(x.member.email).includes('@'));
+    const countUnpaid = unpaidWithEmail.length;
+    const missingEmailCount = ai.unpaidList.length - countUnpaid;
     if (!window.confirm(
       countUnpaid
-        ? `Xác nhận gửi Email nhắc đóng tiền kèm QR tới ${countUnpaid} thành viên chưa đóng đủ?`
-        : 'Hiện cả phòng đã đóng đủ. Bạn vẫn muốn đồng bộ báo cáo quỹ lên Google Sheets?'
+        ? `Xác nhận gửi Email nhắc đóng tiền kèm QR tới ${countUnpaid} thành viên có Gmail chưa đóng đủ${missingEmailCount ? ` (${missingEmailCount} bạn chưa gắn Gmail sẽ được bỏ qua)` : ''}?`
+        : 'Hiện không có thành viên chưa đóng nào gắn Gmail. Bạn vẫn muốn đồng bộ báo cáo quỹ lên Google Sheets?'
     )) {
       pushBotReplyHtml('Đã hủy lệnh gửi Email nhắc đóng tiền.');
       return;
@@ -249,7 +268,7 @@ async function handleRoomMateBotQuery(rawMessage) {
     pushBotReplyHtml(
       ok
         ? (countUnpaid
-            ? `Đã gửi thành công Email nhắc đóng tiền (kèm mã QR) tới <b>${countUnpaid} thành viên</b> chưa đóng đủ.`
+            ? `Đã gửi thành công Email nhắc đóng tiền (kèm mã QR) tới <b>${countUnpaid} thành viên</b> có Gmail${missingEmailCount ? ` (bỏ qua ${missingEmailCount} bạn chưa gắn Gmail)` : ''}.`
             : 'Cả phòng đã đóng đủ, mình đã đồng bộ báo cáo quỹ lên Google Sheets!')
         : 'Gửi Email thất bại. Hãy kiểm tra lại URL/Secret của Google Apps Script hoặc kết nối mạng.'
     );
@@ -259,7 +278,7 @@ async function handleRoomMateBotQuery(rawMessage) {
   const getRoomChatHistoryForGemini = () => {
     try {
       return getRoomChatMessages()
-        .filter(m => m && m.type === 'text' && m.text)
+        .filter(m => m && (m.kind === 'text' || m.kind === 'bot_text' || m.type === 'text') && m.text)
         .slice(-4)
         .map(m => ({
           role: m.senderRole === 'bot' ? 'model' : 'user',
@@ -421,7 +440,7 @@ function renderFundReportCardHtml(msg) {
           </div>
         </div>
         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${hasUnpaid ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
-          ${hasUnpaid ? `${d.unpaid.length} bạn chưa đóng` : 'Đủ 100%'}
+          ${hasUnpaid ? `${d.unpaid.length} bạn chưa đóng` : ((Number(d.grandTotal || d.curTotal || 0) > 0) ? 'Đủ 100%' : 'Chưa có khoản chi')}
         </span>
       </div>
       <div class="p-3.5">
@@ -510,6 +529,14 @@ function renderChoresReportCardHtml(msg) {
   `;
 }
 
+
+function formatSafeBotHtml(rawText) {
+  const escaped = escapeHtml(String(rawText || ''));
+  return escaped
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
 function renderRoomChatMessages(scrollToBottom = false) {
   const box = document.getElementById('roomChatMessages');
   if (!box) return;
@@ -567,7 +594,7 @@ function renderRoomChatMessages(scrollToBottom = false) {
               <span class="text-[10px] text-slate-400 num-tabular">${escapeHtml(msg.timeLabel || '')}</span>
             </div>
             <div class="chat-bubble rc-bubble-bot px-3.5 py-2.5 rounded-2xl rounded-tl-sm text-xs leading-relaxed">
-              ${msg.html || highlightMentionsHtml(msg.text)}
+              ${formatSafeBotHtml(msg.text || String(msg.html || '').replace(/<[^>]*>/g, ''))}
             </div>
           </div>
         </div>
@@ -777,7 +804,7 @@ function sendRoomChatText(rawText) {
     text
   });
 
-  if (/@RoomMateBot\b/i.test(text)) {
+  if (/@(?:RoomMateBot|Bot)\b/i.test(text)) {
     triggerRoomChatBotReply(text);
   }
 }
@@ -871,6 +898,9 @@ function initRoomChatEvents() {
   if (clearBtn) {
     clearBtn.onclick = () => {
       if (!window.confirm('Xóa lịch sử đoạn chat phòng trọ hiện tại?')) return;
+      if (typeof trackDeletedRoomItem === 'function' && Array.isArray(state.roomChatMessages)) {
+        state.roomChatMessages.forEach(m => { if (m && m.id) trackDeletedRoomItem(m.id); });
+      }
       state.roomChatMessages = createDefaultRoomChatMessages();
       saveState();
       renderRoomChatMessages(true);

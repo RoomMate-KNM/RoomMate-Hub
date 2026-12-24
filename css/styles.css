@@ -1894,3 +1894,211 @@ body.dark-theme .rmh-mobile-nav-wrap::after {
   }
 }
 
+
+
+/* === v37 UI Polish: Unified Auth Palette, Contrast & Mobile Nav Hint === */
+.auth-screen-bg {
+  background: linear-gradient(135deg, #f0fdfa 0%, #f8fafc 50%, #ecfdf5 100%) !important;
+}
+.auth-showcase {
+  background: linear-gradient(155deg, #065f46 0%, #0f766e 55%, #0f172a 100%) !important;
+  border: 1px solid rgba(16, 185, 129, 0.25) !important;
+}
+.auth-card {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 20px 45px -18px rgba(15, 23, 42, 0.14) !important;
+}
+body.dark-theme .auth-screen-bg,
+body.dark-mode .auth-screen-bg {
+  background: linear-gradient(135deg, #0b1220 0%, #0f172a 55%, #062a26 100%) !important;
+}
+body.dark-theme .auth-card,
+body.dark-mode .auth-card {
+  background: #131c2e !important;
+  border-color: #24324a !important;
+}
+body.dark-theme #mobileNavSwipeHint,
+body.dark-mode #mobileNavSwipeHint {
+  background: linear-gradient(to left, #0f172a 45%, rgba(15, 23, 42, 0.9) 75%, transparent) !important;
+  color: #34d399 !important;
+}
+body.dark-theme .text-slate-400,
+body.dark-mode .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+
+/* === v38 QA Fixes: Auth High-Contrast (N1) & Trips Dark Mode (M1) === */
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 20px 45px -18px rgba(15, 23, 42, 0.14) !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card::before {
+  background: linear-gradient(90deg, #059669 0%, #0d9488 55%, #0ea5e9 100%) !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card h1,
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card h2,
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card h3 {
+  color: #0f172a !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card p,
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card label {
+  color: #334155 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card .text-slate-900,
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card .text-slate-800 {
+  color: #0f172a !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card .text-slate-700,
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card .text-slate-600 {
+  color: #334155 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card .text-slate-500,
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-card .text-slate-400 {
+  color: #475569 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen #authTabs {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: none !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-tab-btn {
+  color: #475569 !important;
+  border: 1px solid transparent !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-tab-btn.bg-white {
+  background: #0d9488 !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+  box-shadow: 0 4px 12px -2px rgba(13, 148, 136, 0.35) !important;
+  transform: none !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .auth-tab-btn:not(.bg-white):hover {
+  color: #0f172a !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen input[type="text"],
+body:not(.dark-theme):not(.dark-mode) #authScreen input[type="tel"],
+body:not(.dark-theme):not(.dark-mode) #authScreen input[type="email"],
+body:not(.dark-theme):not(.dark-mode) #authScreen input[type="password"] {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border: 1.5px solid #cbd5e1 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen input::placeholder {
+  color: #64748b !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen input:focus {
+  background: #ffffff !important;
+  border-color: #0d9488 !important;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16) !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .pw-toggle-btn {
+  color: #475569 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen .pw-toggle-btn:hover {
+  color: #0f766e !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen #openForgotBtn {
+  color: #0f766e !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen #openForgotBtn:hover {
+  color: #065f46 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen #backToLoginBtn {
+  color: #334155 !important;
+  background: #f8fafc !important;
+  border: 1.5px solid #cbd5e1 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen button[type="submit"],
+body:not(.dark-theme):not(.dark-mode) #authScreen #sendOtpBtn {
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #047857 !important;
+  box-shadow: 0 8px 20px -6px rgba(5, 150, 105, 0.45) !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen button[type="submit"]:hover,
+body:not(.dark-theme):not(.dark-mode) #authScreen #sendOtpBtn:hover {
+  box-shadow: 0 10px 24px -6px rgba(5, 150, 105, 0.55) !important;
+  filter: brightness(1.04);
+}
+
+/* Dark mode Auth polish */
+body.dark-theme #authScreen .auth-card h1,
+body.dark-mode #authScreen .auth-card h1,
+body.dark-theme #authScreen .auth-card h2,
+body.dark-mode #authScreen .auth-card h2 {
+  color: #f8fafc !important;
+}
+body.dark-theme #authScreen .auth-card p,
+body.dark-mode #authScreen .auth-card p,
+body.dark-theme #authScreen .auth-card label,
+body.dark-mode #authScreen .auth-card label {
+  color: #cbd5e1 !important;
+}
+body.dark-theme #authScreen input[type="text"],
+body.dark-mode #authScreen input[type="text"],
+body.dark-theme #authScreen input[type="tel"],
+body.dark-mode #authScreen input[type="tel"],
+body.dark-theme #authScreen input[type="email"],
+body.dark-mode #authScreen input[type="email"],
+body.dark-theme #authScreen input[type="password"],
+body.dark-mode #authScreen input[type="password"] {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1.5px solid #334155 !important;
+}
+body.dark-theme #authScreen #openForgotBtn,
+body.dark-mode #authScreen #openForgotBtn {
+  color: #34d399 !important;
+}
+
+/* M1: Dark mode Trips settled payment cards & dividers */
+body.dark-theme #tab-trips .bg-white\/80,
+body.dark-mode #tab-trips .bg-white\/80 {
+  background-color: rgba(30, 41, 59, 0.85) !important;
+}
+body.dark-theme #tab-trips .border-sky-200\/70,
+body.dark-mode #tab-trips .border-sky-200\/70,
+body.dark-theme #tab-trips .border-sky-200,
+body.dark-mode #tab-trips .border-sky-200 {
+  border-color: rgba(56, 189, 248, 0.22) !important;
+}
+body.dark-theme #tab-trips .border-brand-200,
+body.dark-mode #tab-trips .border-brand-200 {
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+body.dark-theme #tab-trips [data-undo-payment],
+body.dark-mode #tab-trips [data-undo-payment] {
+  background-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+body.dark-theme #tab-trips [data-undo-payment]:hover,
+body.dark-mode #tab-trips [data-undo-payment]:hover {
+  background-color: rgba(244, 63, 94, 0.2) !important;
+  color: #fda4af !important;
+}
+
+
+/* === v39 UI Fixes: Password Strength Box Light Mode & Mobile KPI Readability === */
+body:not(.dark-theme):not(.dark-mode) #authScreen #regPwStrengthBox,
+body:not(.dark-theme):not(.dark-mode) #authScreen .pw-strength-box,
+body:not(.dark-theme):not(.dark-mode) #authScreen [id*="Strength"] {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+body:not(.dark-theme):not(.dark-mode) #authScreen #regPwStrengthBox *,
+body:not(.dark-theme):not(.dark-mode) #authScreen .pw-strength-box * {
+  color: inherit;
+}
+@media (max-width: 390px) {
+  #kpiCards .kpi-card [data-count-format="vnd"] {
+    font-size: 13.5px !important;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+}

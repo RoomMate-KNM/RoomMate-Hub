@@ -298,6 +298,26 @@ function formatAdminTime(isoStr) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} • ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+let adminCloudUsersCache = null;
+let adminCloudUsersFetching = false;
+
+async function fetchAdminCloudUsersIfNeeded() {
+  if (adminCloudUsersFetching || typeof callCloudAuthApi !== 'function') return;
+  adminCloudUsersFetching = true;
+  try {
+    const res = await callCloudAuthApi({ event: 'list_users_admin' });
+    if (res && res.ok && Array.isArray(res.users)) {
+      adminCloudUsersCache = res.users;
+      const el = document.getElementById('adminCloudUsersCount');
+      if (el) el.textContent = String(res.users.length);
+      const sub = document.getElementById('adminCloudUsersSource');
+      if (sub) sub.textContent = res.storage === 'supabase' ? 'Trên hệ thống (Supabase)' : 'Trên hệ thống';
+    }
+  } catch {} finally {
+    adminCloudUsersFetching = false;
+  }
+}
+
 function renderAdminDashboard() {
   updateAdminNavVisibility();
   if (!canCurrentUserAccessAdmin()) return;
@@ -306,6 +326,7 @@ function renderAdminDashboard() {
   const fbListEl = document.getElementById('adminFeedbacksList');
   if (!kpiWrap || !loginListEl || !fbListEl) return;
   renderAdminAccessManager();
+  fetchAdminCloudUsersIfNeeded();
 
   const logs = typeof loadAdminLoginLogs === 'function' ? loadAdminLoginLogs() : [];
   const allAccounts = typeof loadAccounts === 'function' ? loadAccounts() : (accounts || []);
@@ -336,7 +357,8 @@ function renderAdminDashboard() {
       <div class="flex items-start justify-between gap-2">
         <div>
           <p class="text-[11px] font-semibold text-slate-500">Tài khoản đăng ký</p>
-          <p class="text-xl font-extrabold text-slate-900 mt-1 num-tabular">${allAccounts.length}</p>
+          <p id="adminCloudUsersCount" class="text-xl font-extrabold text-slate-900 mt-1 num-tabular">${adminCloudUsersCache ? adminCloudUsersCache.length : allAccounts.length}</p>
+          <p id="adminCloudUsersSource" class="text-[10px] text-slate-400 mt-0.5">${adminCloudUsersCache ? 'Trên hệ thống (Supabase)' : 'Đang đồng bộ hệ thống...'}</p>
         </div>
         <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
           <i data-lucide="users" class="w-4 h-4"></i>
@@ -472,6 +494,7 @@ function renderAdminDashboard() {
         const rooms = loadRoomsMap();
         const targetRoom = (state && state.roomCode === rCode) ? state : rooms[rCode];
         if (!targetRoom || !Array.isArray(targetRoom.feedbacks)) return;
+        if (typeof trackDeletedRoomItem === 'function' && state && state.roomCode === rCode) trackDeletedRoomItem(fbId);
         targetRoom.feedbacks = targetRoom.feedbacks.filter(x => x.id !== fbId);
         if (state && state.roomCode === rCode) saveState();
         else saveRoomsMap(rooms);

@@ -5,7 +5,10 @@
 function renderDashboard() {
   if (typeof ensureChoreScheduleFresh === 'function') ensureChoreScheduleFresh(false);
   const ai = computeAIAnalysis();
-  const todayItem = state.schedule.find(s => s.date === isoDate(0)) || state.schedule[0];
+  const todayItemsRaw = state.schedule.filter(s => s.date === isoDate(0));
+  const todayItems = todayItemsRaw;
+  const allTodayDone = todayItems.length > 0 && todayItems.every(it => it.done);
+  const todayItem = todayItems[0] || null;
   const todayMember = todayItem ? getMember(todayItem.memberId) : null;
   const doneChores = state.schedule.filter(s => s.done).length;
   const chorePct = state.schedule.length ? Math.round((doneChores / state.schedule.length) * 100) : 0;
@@ -16,7 +19,7 @@ function renderDashboard() {
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <p class="text-[11px] font-semibold text-slate-500">Tổng chi (quỹ + note)</p>
-          <p class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 truncate num-tabular" data-count-target="${Math.round(ai.curTotal)}" data-count-format="vnd" data-count-key="kpi_total">${fmtVND(ai.curTotal)}</p>
+          <p class="text-[15px] sm:text-xl font-extrabold text-slate-900 mt-1 leading-tight break-words num-tabular" data-count-target="${Math.round(ai.curTotal)}" data-count-format="vnd" data-count-key="kpi_total">${fmtVND(ai.curTotal)}</p>
         </div>
         <div class="kpi-icon-badge bg-brand-50 text-brand-600">
           <i data-lucide="wallet" class="w-4 h-4"></i>
@@ -34,7 +37,7 @@ function renderDashboard() {
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <p class="text-[11px] font-semibold text-slate-500">Trung bình / người</p>
-          <p class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 truncate num-tabular" data-count-target="${Math.round(ai.perPersonAvg)}" data-count-format="vnd" data-count-key="kpi_avg">${fmtVND(ai.perPersonAvg)}</p>
+          <p class="text-[15px] sm:text-xl font-extrabold text-slate-900 mt-1 leading-tight break-words num-tabular" data-count-target="${Math.round(ai.perPersonAvg)}" data-count-format="vnd" data-count-key="kpi_avg">${fmtVND(ai.perPersonAvg)}</p>
         </div>
         <div class="kpi-icon-badge bg-sky-50 text-sky-600">
           <i data-lucide="users" class="w-4 h-4"></i>
@@ -50,7 +53,7 @@ function renderDashboard() {
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <p class="text-[11px] font-semibold text-slate-500">Còn chưa thu (tháng này)</p>
-          <p class="text-lg sm:text-xl font-extrabold ${ai.totalUnpaid > 0 ? 'text-amber-600' : 'text-emerald-600'} mt-1 truncate num-tabular" data-count-target="${Math.round(ai.totalUnpaid)}" data-count-format="vnd" data-count-key="kpi_unpaid">${fmtVND(ai.totalUnpaid)}</p>
+          <p class="text-[15px] sm:text-xl font-extrabold ${ai.totalUnpaid > 0 ? 'text-amber-600' : 'text-emerald-600'} mt-1 leading-tight break-words num-tabular" data-count-target="${Math.round(ai.totalUnpaid)}" data-count-format="vnd" data-count-key="kpi_unpaid">${fmtVND(ai.totalUnpaid)}</p>
         </div>
         <div class="kpi-icon-badge ${ai.totalUnpaid > 0 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}">
           <i data-lucide="${ai.totalUnpaid > 0 ? 'clock-4' : 'check-circle-2'}" class="w-4 h-4"></i>
@@ -84,19 +87,35 @@ function renderDashboard() {
     const phone = normalizePhone(todayMember.phone);
     const msg = buildIndividualDutyMessage(todayItem);
     document.getElementById('todayDutySummary').innerHTML = `
+      ${todayItems.length <= 1 ? `
       <div class="flex items-center gap-3.5 mt-1">
         <div class="avatar-glass w-12 h-12 text-base">${escapeHtml(getInitials(todayMember.name))}</div>
         <div class="min-w-0">
           <h3 class="text-xl sm:text-2xl font-extrabold leading-tight break-words">${escapeHtml(todayMember.name)}</h3>
           <p class="text-sm text-white/90 font-medium mt-0.5">${escapeHtml(todayItem.taskName)}</p>
         </div>
-      </div>
+      </div>` : `
+      <div class="space-y-2 mt-1">
+        ${todayItems.map(it => {
+          const mm = getMember(it.memberId);
+          return `<div class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-white/10 border border-white/15">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="avatar-glass w-9 h-9 text-xs shrink-0">${escapeHtml(getInitials(mm.name))}</div>
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold leading-tight break-words">${escapeHtml(mm.name)}</p>
+                <p class="text-xs text-white/90">${escapeHtml(it.taskName)}</p>
+              </div>
+            </div>
+            <button type="button" data-dash-toggle-chore="${it.id}" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${it.done ? 'bg-emerald-400/30 text-emerald-50 border border-emerald-300/40' : 'bg-white/20 text-white hover:bg-white/30'}">${it.done ? '✓ Xong' : 'Đánh dấu xong'}</button>
+          </div>`;
+        }).join('')}
+      </div>`}
       <div class="flex flex-wrap items-center gap-2 mt-3 text-xs text-white/85">
         <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">
           <i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${DAY_FULL[todayItem.dayOfWeek]}, ${fmtDateVN(todayItem.date)}
         </span>
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${todayItem.done ? 'bg-emerald-400/25 border border-emerald-300/40 text-emerald-100' : 'bg-white/10 border border-white/15'}">
-          <i data-lucide="${todayItem.done ? 'check-circle-2' : 'clock'}" class="w-3.5 h-3.5"></i> ${todayItem.done ? 'Đã hoàn thành' : 'Chưa hoàn thành'}
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${allTodayDone ? 'bg-emerald-400/25 border border-emerald-300/40 text-emerald-100' : 'bg-white/10 border border-white/15'}">
+          <i data-lucide="${allTodayDone ? 'check-circle-2' : 'clock'}" class="w-3.5 h-3.5"></i> ${allTodayDone ? 'Đã hoàn thành' : (todayItems.some(it => it.done) ? `Đã xong ${todayItems.filter(it => it.done).length}/${todayItems.length} việc` : 'Chưa hoàn thành')}
         </span>
       </div>
     `;
@@ -105,7 +124,7 @@ function renderDashboard() {
         <i data-lucide="send" class="w-3.5 h-3.5"></i> Nhắn Zalo nhắc
       </button>
       <button id="dashToggleDoneBtn" class="px-4 py-2.5 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-semibold hover:bg-white/25 transition inline-flex items-center justify-center gap-1.5 backdrop-blur-sm">
-        <i data-lucide="${todayItem.done ? 'rotate-ccw' : 'check-circle-2'}" class="w-3.5 h-3.5"></i> ${todayItem.done ? 'Hoàn tác' : 'Xác nhận xong'}
+        <i data-lucide="${allTodayDone ? 'rotate-ccw' : 'check-circle-2'}" class="w-3.5 h-3.5"></i> ${allTodayDone ? 'Hoàn tác' : 'Xác nhận xong'}
       </button>
     `;
     document.getElementById('dashRemindZaloBtn').onclick = () => {
@@ -116,18 +135,34 @@ function renderDashboard() {
         showToast(`${todayMember.name} chưa có số điện thoại Zalo. Hãy cập nhật trong mục Thành viên.`, 'error');
       }
     };
+    document.querySelectorAll('[data-dash-toggle-chore]').forEach(btn => {
+      btn.onclick = (ev) => {
+        const it = state.schedule.find(s => s.id === btn.dataset.dashToggleChore);
+        if (!it) return;
+        const mm = getMember(it.memberId);
+        it.done = !it.done;
+        if (it.done && typeof triggerConfetti === 'function') triggerConfetti(ev.currentTarget);
+        logHistory(`${mm.name} ${it.done ? 'đã hoàn thành' : 'mở lại'} trực nhật "${it.taskName}".`);
+        saveState();
+        renderAll();
+      };
+    });
     document.getElementById('dashToggleDoneBtn').onclick = (ev) => {
-      todayItem.done = !todayItem.done;
-      if (todayItem.done && typeof triggerConfetti === 'function') triggerConfetti(ev.currentTarget);
-      logHistory(`${todayMember.name} ${todayItem.done ? 'đã hoàn thành' : 'mở lại'} trực nhật "${todayItem.taskName}".`);
+      const targetAllDone = !todayItems.every(it => it.done);
+      todayItems.forEach(it => { it.done = targetAllDone; });
+      if (targetAllDone && typeof triggerConfetti === 'function') triggerConfetti(ev.currentTarget);
+      logHistory(`${todayItems.map(it => getMember(it.memberId).name).join(', ')} ${targetAllDone ? 'đã hoàn thành' : 'mở lại'} trực nhật hôm nay.`);
       saveState();
       renderAll();
     };
   } else {
-    document.getElementById('todayDutySummary').innerHTML = `
-      <h3 class="text-lg font-extrabold mt-1">Chưa có lịch trực nhật</h3>
-      <p class="text-xs text-white/85 mt-1">Thêm bạn cùng phòng và bấm xếp lịch để hệ thống tự động chia ca công bằng.</p>
-    `;
+    const nextShift = (state.schedule || []).find(s => s && s.date > isoDate(0));
+    const nextShiftMember = nextShift ? getMember(nextShift.memberId) : null;
+    document.getElementById('todayDutySummary').innerHTML = nextShift
+      ? `<h3 class="text-lg font-extrabold mt-1">Hôm nay không có lịch trực</h3>
+         <p class="text-xs text-white/85 mt-1">Ca gần nhất: <strong>${escapeHtml(nextShiftMember ? nextShiftMember.name : 'Thành viên')}</strong> — ${escapeHtml(nextShift.taskName)} (${DAY_FULL[nextShift.dayOfWeek]}, ${fmtDateVN(nextShift.date)}).</p>`
+      : `<h3 class="text-lg font-extrabold mt-1">Chưa có lịch trực nhật</h3>
+         <p class="text-xs text-white/85 mt-1">Thêm bạn cùng phòng và bấm xếp lịch để hệ thống tự động chia ca công bằng.</p>`;
     document.getElementById('todayDutyActions').innerHTML = `
       <button id="dashGoChoresBtn" class="px-4 py-2.5 rounded-xl bg-white text-brand-800 text-xs font-bold hover:bg-brand-50 transition inline-flex items-center justify-center gap-1.5 shadow-md">
         <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Tạo lịch trực
@@ -140,15 +175,17 @@ function renderDashboard() {
     ? `${ai.verdict} Dự báo cuối tháng: ${fmtVND(ai.projected)} (gồm ${fmtVND(ai.noteReport.total)} Note chi vặt). Hạng mục lớn nhất là ${ai.topCat} (${ai.topPct}%).`
     : 'Chưa có khoản chi nào trong tháng này. Hãy thêm khoản chi hoặc Note chi vặt để AI bắt đầu phân tích sức khỏe tài chính phòng.';
 
-  // Đồng bộ chặt chẽ với KPI "Còn chưa thu (tháng này)" — hiển thị ĐẦY ĐỦ từng người chưa đóng
+  // Hiển thị ĐẦY ĐỦ các khoản chưa đóng (cả tháng hiện tại lẫn nợ cũ tháng trước)
   const curMonth = monthKey(0);
   const curMonthExps = state.expenses.filter(e => (e.date || '').startsWith(curMonth));
   const unpaidRows = [];
-  curMonthExps.forEach(e => {
+  (state.expenses || []).forEach(e => {
+    const expMonth = String(e.date || '').slice(0, 7);
+    const isPrior = !!(expMonth && expMonth < curMonth);
     (e.participants || []).forEach(pid => {
       const st = getPaymentStatus(e, pid);
       if (st !== 'paid') {
-        unpaidRows.push({ exp: e, pid, share: getExpenseShare(e, pid), status: st });
+        unpaidRows.push({ exp: e, pid, share: getExpenseShare(e, pid), status: st, isPrior, expMonth });
       }
     });
   });
@@ -181,7 +218,7 @@ function renderDashboard() {
               <i data-lucide="${st === 'pending' ? 'clock-4' : 'receipt'}" class="w-4 h-4"></i>
             </div>
             <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(debtor.name)} <span class="font-normal text-slate-400">•</span> ${escapeHtml(e.title)}</p>
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(debtor.name)} <span class="font-normal text-slate-400">•</span> ${escapeHtml(e.title)}${row.isPrior ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Nợ cũ T${Number(row.expMonth.split('-')[1] || 0)}</span>` : ''}</p>
               <p class="text-[11px] text-slate-500 num-tabular">${fmtVND(row.share)} • ${escapeHtml(getMember(e.payerId).name)} thu${st === 'pending' ? ' • ⏳ Chờ duyệt CK' : ''}</p>
             </div>
           </div>

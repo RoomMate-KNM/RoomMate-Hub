@@ -221,6 +221,7 @@ function renderTrips() {
 
   document.getElementById('deleteTripBtn').onclick = () => {
     if (!window.confirm(`Bạn có chắc muốn xóa toàn bộ chuyến đi "${trip.name}" và các khoản chi bên trong?`)) return;
+    if (typeof trackDeletedRoomItem === 'function') trackDeletedRoomItem(trip.id);
     state.trips = state.trips.filter(t => t.id !== trip.id);
     state.activeTripId = state.trips[0]?.id || '';
     saveState();
@@ -336,7 +337,7 @@ function initTripsEvents() {
     const trip = state.trips.find(t => t.id === state.activeTripId);
     if (!trip) return;
     const title = document.getElementById('tripExpTitle').value.trim();
-    const amount = Math.round(Number(document.getElementById('tripExpAmount').value));
+    const amount = parseMoneyInput(document.getElementById('tripExpAmount').value);
     const payer = document.getElementById('tripExpPayer').value;
     const participants = Array.from(document.querySelectorAll('.trip-part-chk:checked')).map(c => c.value);
     if (!title) {

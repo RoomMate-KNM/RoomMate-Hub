@@ -557,6 +557,12 @@ function fallbackCopy(text, successMsg) {
   document.body.removeChild(ta);
 }
 
+function syncBodyModalScrollLock() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const openCount = document.querySelectorAll('.modal-backdrop.flex:not(.hidden)').length;
+  document.body.style.overflow = openCount > 0 ? 'hidden' : '';
+}
+
 function openModal(id) {
   const m = document.getElementById(id);
   if (!m) return;
@@ -566,6 +572,7 @@ function openModal(id) {
   }
   m.classList.remove('hidden', 'modal-closing');
   m.classList.add('flex');
+  syncBodyModalScrollLock();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -575,6 +582,7 @@ function closeModal(id) {
   if (typeof prefersReducedMotion === 'function' && prefersReducedMotion()) {
     m.classList.add('hidden');
     m.classList.remove('flex', 'modal-closing');
+    syncBodyModalScrollLock();
     return;
   }
   m.classList.add('modal-closing');
@@ -583,7 +591,19 @@ function closeModal(id) {
     m.classList.add('hidden');
     m.classList.remove('flex', 'modal-closing');
     m.__closeTimer = null;
+    syncBodyModalScrollLock();
   }, 180);
+}
+
+if (typeof document !== 'undefined' && !window.__rmhEscModalBound) {
+  window.__rmhEscModalBound = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal-backdrop.flex:not(.hidden)'));
+    if (!openModals.length) return;
+    const topModal = openModals[openModals.length - 1];
+    if (topModal && topModal.id) closeModal(topModal.id);
+  });
 }
 
 let __uidCounter = 0;
@@ -598,4 +618,19 @@ function getInitials(name) {
   if (!parts.length) return '?';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function parseMoneyInput(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+  const digits = String(val || '').replace(/[^\d]/g, '');
+  if (!digits) return 0;
+  return parseInt(digits, 10) || 0;
+}
+
+function sanitizeSafeImageSrc(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s;
+  return '';
 }

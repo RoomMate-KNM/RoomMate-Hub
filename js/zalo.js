@@ -230,11 +230,21 @@ async function syncScheduleToBot() {
 
 async function sendMonthlyReportToBot(skipConfirm = false) {
   const d = await buildGmailBotSyncData();
+  const debtsWithEmail = d.debts.filter(x => x && x.memberEmail && x.memberEmail.includes('@'));
+  const debtsNoEmail = d.debts.filter(x => !x || !x.memberEmail || !x.memberEmail.includes('@'));
   if (!skipConfirm && d.debts.length > 0) {
-    if (!window.confirm(`Xác nhận gửi Email nhắc đóng tiền kèm QR tới ${d.debts.length} thành viên chưa đóng đủ?`)) {
+    if (debtsWithEmail.length === 0) {
+      showToast(`Chưa thành viên nợ nào cập nhật Gmail (${debtsNoEmail.map(x => x.memberName).join(', ')}). Hãy nhắc họ nhập Gmail trong mục Thành viên.`, 'error');
+      return false;
+    }
+    const skipNote = debtsNoEmail.length ? ` (bỏ qua ${debtsNoEmail.length} bạn chưa có Gmail: ${debtsNoEmail.map(x => x.memberName).join(', ')})` : '';
+    if (!window.confirm(`Xác nhận gửi Email nhắc đóng tiền kèm QR tới ${debtsWithEmail.length} bạn có Gmail${skipNote}?`)) {
       return false;
     }
   }
+  const successMsg = debtsWithEmail.length
+    ? `Đã gửi Email nhắc đóng tiền kèm QR cho ${debtsWithEmail.length} bạn!${debtsNoEmail.length ? ` (Bỏ qua ${debtsNoEmail.length} bạn chưa có Gmail: ${debtsNoEmail.map(x => x.memberName).join(', ')})` : ''}`
+    : (d.debts.length ? 'Đã cập nhật dữ liệu (chưa gửi Email vì các bạn nợ chưa có Gmail).' : 'Cả phòng đã đóng đủ, đã cập nhật dữ liệu!');
   const ok = await sendWebhookPayload({
     event: 'monthly_fund_report',
     roomCode: state.roomCode,
@@ -248,7 +258,7 @@ async function sendMonthlyReportToBot(skipConfirm = false) {
     membersQr: d.membersQr,
     debts: d.debts,
     noteItems: d.noteItems
-  }, d.debts.length ? `Đã gửi Email nhắc đóng tiền kèm mã QR cho ${d.debts.length} bạn!` : 'Cả phòng đã đóng đủ, đã cập nhật dữ liệu lên Google Sheet!');
+  }, successMsg);
   if (ok) {
     logHistory(`Đã gửi Email nhắc đóng tiền kèm mã QR tháng ${d.curM} (hạn ngày ${d.dueDay}).`);
     saveState();
@@ -374,6 +384,7 @@ function renderZaloSection() {
     }
   }
   renderZaloPreview();
+  if (window.lucide) lucide.createIcons();
 }
 
 function renderZaloPreview() {

@@ -356,6 +356,22 @@ function loadState() {
 }
 
 let cloudSyncTimer = null;
+const PENDING_SYNC_KEY = 'rmh_pending_cloud_sync_v1';
+function markCloudSyncPending(flag) {
+  try {
+    if (flag) localStorage.setItem(PENDING_SYNC_KEY, '1');
+    else localStorage.removeItem(PENDING_SYNC_KEY);
+  } catch {}
+}
+if (typeof window !== 'undefined' && !window.__rmhOnlineBound) {
+  window.__rmhOnlineBound = true;
+  window.addEventListener('online', () => {
+    if (localStorage.getItem(PENDING_SYNC_KEY) === '1' && typeof flushCloudRoomSync === 'function') {
+      flushCloudRoomSync();
+    }
+  });
+}
+
 let cloudSyncInFlight = false;
 let cloudSyncPendingAgain = false;
 let cloudPullTimer = null;
@@ -393,7 +409,9 @@ function applyCloudRoomToLocal(cloudRoom, opts = {}) {
     normalized.activeTab = prevTab || normalized.activeTab || 'dashboard';
     normalized.fundSubTab = prevFundSub || normalized.fundSubTab || 'expenses';
   }
-  if (prevBg && normalized.theme && !normalized.theme.customBgImage) {
+  if (typeof loadDeviceTheme === 'function') {
+    normalized.theme = loadDeviceTheme();
+  } else if (prevBg && normalized.theme && !normalized.theme.customBgImage) {
     normalized.theme.customBgImage = prevBg;
   }
   normalized.members = (normalized.members || []).map(m => (
@@ -412,7 +430,7 @@ function applyCloudRoomToLocal(cloudRoom, opts = {}) {
   return true;
 }
 
-async function flushCloudRoomSync() {
+async function flushCloudRoomSync(opts = {}) {
   if (!currentUser || !state || !state.roomCode || isApplyingCloudSync) return;
   if (typeof saveRoomToCloud !== 'function') return;
   if (cloudSyncInFlight) {
@@ -422,13 +440,14 @@ async function flushCloudRoomSync() {
   cloudSyncInFlight = true;
   const deletedSnapshot = pendingDeletedIds.slice();
   try {
-    const res = await saveRoomToCloud(state, { deletedIds: deletedSnapshot });
+    const res = await saveRoomToCloud(state, { deletedIds: deletedSnapshot, forceReplace: !!(opts && opts.forceReplace) });
     if (res && res.ok) {
+      markCloudSyncPending(false);
       pendingDeletedIds = pendingDeletedIds.filter(id => !deletedSnapshot.includes(id));
       if (res.merged && res.room) {
         applyCloudRoomToLocal(res.room, { preserveUiState: true });
         if (typeof renderAll === 'function') renderAll();
-        if (typeof showToast === 'function') {
+        if (typeof showToast === 'function' && state && Array.isArray(state.members) && state.members.length > 1) {
           showToast('Đã tự động gộp thay đổi mới từ bạn cùng phòng!', 'dark');
         }
       } else if (res.version) {
@@ -437,9 +456,23 @@ async function flushCloudRoomSync() {
         rooms[state.roomCode] = state;
         saveRoomsMap(rooms);
       }
+    } else if (res && res.code === 'not_member') {
+      markCloudSyncPending(false);
+      if (typeof handleRemovedFromRoom === 'function') handleRemovedFromRoom(res.error);
+    } else if (res && res.code === 'auth_required') {
+      markCloudSyncPending(true);
+      if (!window.__rmhAuthPrompted && typeof showToast === 'function') {
+        window.__rmhAuthPrompted = true;
+        showToast('Phiên bảo mật vừa được nâng cấp — vui lòng đăng xuất và đăng nhập lại 1 lần để tiếp tục đồng bộ.', 'error');
+      }
+    } else if (res && res.offline) {
+      markCloudSyncPending(true);
+    } else if (res && res.error) {
+      markCloudSyncPending(true);
+      if (typeof showToast === 'function') showToast('Chưa lưu được lên máy chủ: ' + res.error, 'error');
     }
   } catch (e) {
-    // Giữ nguyên dữ liệu cục bộ, sẽ thử đồng bộ lại ở lần sửa kế tiếp
+    markCloudSyncPending(true);
   } finally {
     cloudSyncInFlight = false;
     if (cloudSyncPendingAgain) {
@@ -476,7 +509,10 @@ async function checkPendingJoinApproval() {
       if (acc) { acc.roomCode = pendingCode; saveAccounts(accounts); }
       saveSession(currentUser);
       applyCloudRoomToLocal(cloudRoom, { preserveUiState: false });
+      if (state) state.activeTab = 'dashboard';
       applyTheme();
+      if (typeof renderPendingJoinStatusBanner === 'function') renderPendingJoinStatusBanner();
+      if (typeof setTab === 'function') setTab('dashboard');
       if (typeof renderAll === 'function') renderAll();
       if (typeof showToast === 'function') {
         showToast(`Chủ/Phó phòng đã duyệt! Chào mừng bạn vào phòng ${state.roomName} (${pendingCode})!`, 'success');
@@ -491,6 +527,13 @@ async function checkPendingJoinApproval() {
 async function pullRoomFromCloudIfNewer(silent = true) {
   if (!currentUser || !state || !state.roomCode || cloudSyncInFlight || isApplyingCloudSync) return false;
   if (typeof fetchRoomFromCloud !== 'function') return false;
+  // N4: Nếu có thay đổi cục bộ chưa kịp đẩy lên (đang chờ debounce 1.2s hoặc vừa có mạng lại) -> đẩy & gộp trước, KHÔNG ghi đè mất dữ liệu!
+  const hasPendingLocal = !!cloudSyncTimer || localStorage.getItem(PENDING_SYNC_KEY) === '1' || pendingDeletedIds.length > 0;
+  if (hasPendingLocal) {
+    if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+    await flushCloudRoomSync();
+    return true;
+  }
   if (currentUser.pendingJoinRoomCode) {
     const switched = await checkPendingJoinApproval();
     if (switched) return true;
@@ -585,6 +628,12 @@ function ensureCurrentUserInRoom() {
     if (!matched.userId) { matched.userId = myId; changed = true; }
     if (myName && matched.name !== myName) { matched.name = myName; changed = true; }
     if (currentUser.email && matched.email !== currentUser.email) { matched.email = currentUser.email; changed = true; }
+  } else if (Number(state.version || 0) > 0 && state.members.length > 0) {
+    // Phòng đã đồng bộ từ server và không còn thành viên này -> đã bị xóa khỏi phòng, KHÔNG tự thêm lại!
+    if (typeof handleRemovedFromRoom === 'function') {
+      handleRemovedFromRoom('Bạn đã được xóa khỏi phòng này.');
+    }
+    return;
   } else {
     state.members.push({
       id: generateUid('m'),

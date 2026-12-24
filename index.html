@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>RoomMate Hub – Quản Lý Quỹ Phòng, Đi Chơi & Trực Nhật AI</title>
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
   <link rel="apple-touch-icon" href="assets/logo.jpg" />
@@ -59,7 +59,7 @@
 
           <p class="auth-showcase-kicker">Gọn gàng • Minh bạch • Nhẹ nhàng</p>
           <h2 class="auth-showcase-title">Giữ nhà chung luôn ngăn nắp như một cuốn sổ tay.</h2>
-          <p class="auth-showcase-desc">Quản lý quỹ phòng, ghi chú chi vặt hằng ngày, chia tiền đi chơi và nhắc lịch trực nhật — tất cả trong một không gian cổ điển, dễ dùng.</p>
+          <p class="auth-showcase-desc">Quản lý quỹ phòng, ghi chú chi vặt hằng ngày, chia tiền đi chơi và nhắc lịch trực nhật — tất cả đồng bộ thời gian thực trên mọi thiết bị.</p>
 
           <div class="auth-showcase-list">
             <div class="auth-showcase-item">
@@ -73,7 +73,7 @@
               <div class="auth-showcase-icon"><i data-lucide="qr-code" class="w-3.5 h-3.5"></i></div>
               <div>
                 <p class="font-semibold text-white/95">Mời phòng bằng mã & QR</p>
-                <p class="text-[11.5px] text-white/65">Đồng bộ qua Google Sheet để vào chung từ nhiều máy.</p>
+                <p class="text-[11.5px] text-white/65">Đồng bộ đám mây tức thì để cả phòng dùng chung trên nhiều máy.</p>
               </div>
             </div>
             <div class="auth-showcase-item">
@@ -87,7 +87,7 @@
         </div>
 
         <div class="auth-showcase-footer">
-          <span>Phiên bản giao diện cổ điển</span>
+          <span>Quản lý phòng trọ thông minh</span>
           <span>RoomMate Hub</span>
         </div>
       </aside>
@@ -126,7 +126,7 @@
           </div>
         </div>
         <div class="flex items-center justify-end text-xs">
-          <button type="button" id="openForgotBtn" class="font-semibold text-brand-700 hover:underline">Quên mật khẩu?</button>
+          <button type="button" id="openForgotBtn" class="min-h-[38px] px-2.5 py-1.5 rounded-lg inline-flex items-center font-semibold text-brand-700 hover:bg-brand-50 hover:underline transition">Quên mật khẩu?</button>
         </div>
         <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold shadow-sm">Đăng nhập vào ứng dụng</button>
       </form>
@@ -327,45 +327,10 @@
                 </filter>
               </defs>
             </svg>
-            <label class="rmh-theme-switch shrink-0" title="Chuyển nhanh giao diện Sáng / Tối">
-              <input id="headerDarkModeToggle" class="rmh-theme-switch__checkbox" type="checkbox" aria-label="Chuyển đổi giao diện Sáng / Tối" />
-              <div class="rmh-theme-switch__container">
-                <div class="rmh-theme-switch__clouds"></div>
-                <div class="rmh-theme-switch__stars-container">
-                  <svg fill="none" viewBox="0 0 144 55" xmlns="http://www.w3.org/2000/svg">
-                    <path
-                      fill="currentColor"
-                      d="M135.831 3.00688C135.055 3.85027 134.111 4.29946 133 4.35447C134.111 4.40947 135.055 4.85867 135.831 5.71123C136.607 6.55462 136.996 7.56303 136.996 8.72727C136.996 7.95722 137.172 7.25134 137.525 6.59129C137.886 5.93124 138.372 5.39954 138.98 5.00535C139.598 4.60199 140.268 4.39114 141 4.35447C139.88 4.2903 138.936 3.85027 138.16 3.00688C137.384 2.16348 136.996 1.16425 136.996 0C136.996 1.16425 136.607 2.16348 135.831 3.00688ZM31 23.3545C32.1114 23.2995 33.0551 22.8503 33.8313 22.0069C34.6075 21.1635 34.9956 20.1642 34.9956 19C34.9956 20.1642 35.3837 21.1635 36.1599 22.0069C36.9361 22.8503 37.8798 23.2903 39 23.3545C38.2679 23.3911 37.5976 23.602 36.9802 24.0053C36.3716 24.3995 35.8864 24.9312 35.5248 25.5913C35.172 26.2513 34.9956 26.9572 34.9956 27.7273C34.9956 26.563 34.6075 25.5546 33.8313 24.7112C33.0551 23.8587 32.1114 23.4095 31 23.3545ZM0 36.3545C1.11136 36.2995 2.05513 35.8503 2.83131 35.0069C3.6075 34.1635 3.99559 33.1642 3.99559 32C3.99559 33.1642 4.38368 34.1635 5.15987 35.0069C5.93605 35.8503 6.87982 36.2903 8 36.3545C7.26792 36.3911 6.59757 36.602 5.98015 37.0053C5.37155 37.3995 4.88644 37.9312 4.52481 38.5913C4.172 39.2513 3.99559 39.9572 3.99559 40.7273C3.99559 39.563 3.6075 38.5546 2.83131 37.7112C2.05513 36.8587 1.11136 36.4095 0 36.3545ZM56.8313 24.0069C56.0551 24.8503 55.1114 25.2995 54 25.3545C55.1114 25.4095 56.0551 25.8587 56.8313 26.7112C57.6075 27.5546 57.9956 28.563 57.9956 29.7273C57.9956 28.9572 58.172 28.2513 58.5248 27.5913C58.8864 26.9312 59.3716 26.3995 59.9802 26.0053C60.5976 25.602 61.2679 25.3911 62 25.3545C60.8798 25.2903 59.9361 24.8503 59.1599 24.0069C58.3837 23.1635 57.9956 22.1642 57.9956 21C57.9956 22.1642 57.6075 23.1635 56.8313 24.0069ZM81 25.3545C82.1114 25.2995 83.0551 24.8503 83.8313 24.0069C84.6075 23.1635 84.9956 22.1642 84.9956 21C84.9956 22.1642 85.3837 23.1635 86.1599 24.0069C86.9361 24.8503 87.8798 25.2903 89 25.3545C88.2679 25.3911 87.5976 25.602 86.9802 26.0053C86.3716 26.3995 85.8864 26.9312 85.5248 27.5913C85.172 28.2513 84.9956 28.9572 84.9956 29.7273C84.9956 28.563 84.6075 27.5546 83.8313 26.7112C83.0551 25.8587 82.1114 25.4095 81 25.3545ZM136 36.3545C137.111 36.2995 138.055 35.8503 138.831 35.0069C139.607 34.1635 139.996 33.1642 139.996 32C139.996 33.1642 140.384 34.1635 141.16 35.0069C141.936 35.8503 142.88 36.2903 144 36.3545C143.268 36.3911 142.598 36.602 141.98 37.0053C141.372 37.3995 140.886 37.9312 140.525 38.5913C140.172 39.2513 139.996 39.9572 139.996 40.7273C139.996 39.563 139.607 38.5546 138.831 37.7112C138.055 36.8587 137.111 36.4095 136 36.3545ZM101.831 49.0069C101.055 49.8503 100.111 50.2995 99 50.3545C100.111 50.4095 101.055 50.8587 101.831 51.7112C102.607 52.5546 102.996 53.563 102.996 54.7273C102.996 53.9572 103.172 53.2513 103.525 52.5913C103.886 51.9312 104.372 51.3995 104.98 51.0053C105.598 50.602 106.268 50.3911 107 50.3545C105.88 50.2903 104.936 49.8503 104.16 49.0069C103.384 48.1635 102.996 47.1642 102.996 46C102.996 47.1642 102.607 48.1635 101.831 49.0069Z"
-                      clip-rule="evenodd"
-                      fill-rule="evenodd"
-                    ></path>
-                  </svg>
-                </div>
-                <div class="rmh-theme-switch__circle-container">
-                  <div class="rmh-theme-switch__sun-moon-container">
-                    <div class="rmh-theme-switch__moon">
-                      <div class="rmh-theme-switch__spot"></div>
-                      <div class="rmh-theme-switch__spot"></div>
-                      <div class="rmh-theme-switch__spot"></div>
-                    </div>
-                  </div>
-                </div>
-                <div class="rmh-theme-switch__shooting-star"></div>
-                <div class="rmh-theme-switch__shooting-star-2"></div>
-                <div class="rmh-theme-switch__meteor"></div>
-                <div class="rmh-theme-switch__stars-cluster">
-                  <div class="rmh-star"></div>
-                  <div class="rmh-star"></div>
-                  <div class="rmh-star"></div>
-                  <div class="rmh-star"></div>
-                  <div class="rmh-star"></div>
-                </div>
-                <div class="rmh-theme-switch__aurora"></div>
-                <div class="rmh-theme-switch__comets">
-                  <div class="rmh-comet"></div>
-                  <div class="rmh-comet"></div>
-                </div>
-              </div>
+            <label class="inline-flex items-center gap-2 px-2.5 py-1.5 min-h-[36px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none shrink-0 transition" title="Chuyển nhanh giao diện Sáng / Tối">
+              <input id="headerDarkModeToggle" type="checkbox" class="sr-only peer" aria-label="Chuyển đổi giao diện Sáng / Tối" />
+              <span class="relative w-9 h-5 rounded-full bg-slate-300 peer-checked:bg-brand-600 transition-colors shrink-0 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4"></span>
+              <span id="headerDarkModeLabel" class="text-[11px] font-semibold text-slate-700 whitespace-nowrap">Sáng</span>
             </label>
             <button id="openMembersBtnMobile" class="lg:hidden inline-flex items-center gap-1 px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50" title="Thành viên & QR thanh toán">
               <i data-lucide="users" class="w-4 h-4"></i>
@@ -389,6 +354,7 @@
       <!-- Panels Container -->
       <main class="flex-1 w-full min-w-0 max-w-6xl mx-auto px-3 sm:px-4 lg:px-8 py-4 sm:py-5 safe-pb">
         <!-- 1. DASHBOARD -->
+        <div id="pendingJoinStatusBanner" class="hidden mb-4"></div>
         <section id="tab-dashboard" class="tab-panel active space-y-5">
           <!-- Classic Ambient Effect Switcher -->
           <div class="ambient-bar">
@@ -468,14 +434,14 @@
             <div class="card p-4 lg:p-5">
               <div class="flex items-center justify-between mb-3">
                 <h3 class="text-sm font-bold text-slate-900">Khoản cần thu nhanh (QR)</h3>
-                <button data-goto="fund" class="text-xs font-semibold text-brand-600 hover:underline">Tất cả</button>
+                <button data-goto="fund" class="min-h-[38px] px-2.5 py-1.5 rounded-lg inline-flex items-center text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:underline transition">Tất cả</button>
               </div>
               <div id="dashboardUnpaidList" class="space-y-2.5"></div>
             </div>
             <div class="card p-4 lg:p-5">
               <div class="flex items-center justify-between mb-3">
                 <h3 class="text-sm font-bold text-slate-900">Lịch trực nhật sắp tới</h3>
-                <button data-goto="chores" class="text-xs font-semibold text-brand-600 hover:underline">Xem lịch</button>
+                <button data-goto="chores" class="min-h-[38px] px-2.5 py-1.5 rounded-lg inline-flex items-center text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:underline transition">Xem lịch</button>
               </div>
               <div id="dashboardChoresList" class="space-y-2.5"></div>
             </div>
@@ -498,8 +464,8 @@
           <!-- Sub-panel: Expenses -->
           <div id="fundExpensesPanel" class="space-y-4">
             <div class="card p-4 flex flex-wrap items-center gap-2">
-              <select id="fundMonthFilter" class="flex-1 sm:flex-none min-w-[152px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
-              <select id="fundCategoryFilter" class="flex-1 sm:flex-none min-w-[130px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <select id="fundMonthFilter" class="w-full sm:w-auto sm:min-w-[168px] min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+              <select id="fundCategoryFilter" class="w-full sm:w-auto sm:min-w-[160px] min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="all">Tất cả danh mục</option>
                 <option value="Quỹ phòng">Quỹ phòng</option>
                 <option value="Điện">Điện</option>
@@ -545,7 +511,7 @@
                 <form id="noteManualForm" novalidate class="grid grid-cols-1 sm:grid-cols-4 gap-2">
                   <select id="noteBuyerSelect" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"></select>
                   <input id="noteItemInput" type="text" required placeholder="Mua gì? (VD: rau, hành, đá)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-                  <input id="noteAmountInput" type="number" required min="1" max="1000000000" step="1" placeholder="Số tiền (VNĐ)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <input id="noteAmountInput" type="text" inputmode="numeric" required placeholder="Số tiền (VD: 50.000)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
                   <button type="submit" class="px-3 py-2 rounded-xl border border-brand-200 bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100">+ Thêm Note</button>
                 </form>
               </div>
@@ -703,7 +669,7 @@
                 <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2">
                   <p class="text-xs font-bold text-slate-900">Số tiền cần đóng</p>
                   <p id="rcSideFundSummary" class="text-[11px] text-slate-600 leading-relaxed"></p>
-                  <button type="button" id="rcSideReportFundBtn" class="w-full min-h-[38px] py-2 px-3 rounded-xl bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition inline-flex items-center justify-center gap-1.5">
+                  <button type="button" id="rcSideReportFundBtn" class="w-full min-h-[38px] py-2 px-3 rounded-xl bg-amber-700 text-white text-xs font-bold hover:bg-amber-800 shadow-sm transition inline-flex items-center justify-center gap-1.5">
                     <i data-lucide="wallet" class="w-3.5 h-3.5" aria-hidden="true"></i> Đăng báo cáo tiền quỹ
                   </button>
                 </div>
@@ -1205,7 +1171,7 @@
 
   <!-- Mobile Bottom Navigation -->
   <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] rmh-mobile-nav-wrap" id="mobileNav" aria-label="Điều hướng chính">
-    <div class="flex overflow-x-auto scrollbar-hide snap-x gap-1 px-2 pt-1.5 safe-nav-pb pr-8">
+    <div id="mobileNavScroll" class="flex overflow-x-auto scrollbar-hide snap-x gap-1 px-2 pt-1.5 safe-nav-pb pr-12">
       <button data-tab="dashboard" class="mnav-btn shrink-0 snap-start min-w-[62px] flex flex-col items-center justify-center py-1.5 px-2 rounded-lg text-[10px] font-medium whitespace-nowrap">
         <i data-lucide="layout-dashboard" class="w-4 h-4 mb-0.5"></i> Tổng quan
       </button>
@@ -1238,6 +1204,11 @@
         <i data-lucide="shield-check" class="w-4 h-4 mb-0.5"></i> Admin
       </button>
     </div>
+      <button type="button" id="mobileNavSwipeHint" aria-label="Vuốt sang phải để xem thêm mục" class="absolute right-0 top-0 bottom-0 px-2 flex items-center justify-end bg-gradient-to-l from-white via-white/95 to-transparent text-brand-700 transition-opacity duration-200">
+      <span class="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-brand-50 border border-brand-200 text-[10px] font-bold shadow-xs">
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+      </span>
+    </button>
   </nav>
 
   <!-- Toast Notification -->

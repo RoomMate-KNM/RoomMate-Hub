@@ -240,6 +240,7 @@ function renderFeedbackAdminSection() {
       listEl.querySelectorAll('[data-del-fb]').forEach(btn => {
         btn.onclick = () => {
           if (!window.confirm('Xóa phản hồi này khỏi hộp thư?')) return;
+          if (typeof trackDeletedRoomItem === 'function') trackDeletedRoomItem(btn.dataset.delFb);
           state.feedbacks = state.feedbacks.filter(x => x.id !== btn.dataset.delFb);
           saveState();
           renderFeedbackAdminSection();
@@ -353,7 +354,7 @@ function buildGoogleAppsScriptFeedbackSnippet() {
       if (sheet.getLastRow() === 0) {
         sheet.appendRow(['Thời gian gửi', 'Ngày', 'Mã phòng', 'Phòng', 'Đánh giá', 'Người gửi', 'SĐT', 'Mục liên quan', 'Nội dung chi tiết', 'Trạng thái']);
       }
-      var safe = function(v) { var s = String(v || ''); return /^[\s]*[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+      var safe = function(v) { var s = String(v || ''); return /^[\\s]*[=+\\-@\\t\\r]/.test(s) ? "'" + s : s; };
       var nowStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss');
       sheet.appendRow([
         nowStr, safe(data.createdAt), safe(data.roomCode), safe(data.room),

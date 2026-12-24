@@ -252,3 +252,26 @@
   }, { passive: true });
 })();
 
+
+
+(function initMobileNavSwipeHint() {
+  const bind = () => {
+    const scroller = document.getElementById('mobileNavScroll');
+    const hint = document.getElementById('mobileNavSwipeHint');
+    if (!scroller || !hint || hint.__bound) return;
+    hint.__bound = true;
+    const syncHint = () => {
+      const atEnd = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 10;
+      hint.style.opacity = atEnd ? '0' : '1';
+      hint.style.pointerEvents = atEnd ? 'none' : 'auto';
+    };
+    scroller.addEventListener('scroll', syncHint, { passive: true });
+    window.addEventListener('resize', syncHint, { passive: true });
+    hint.addEventListener('click', () => {
+      scroller.scrollBy({ left: 160, behavior: 'smooth' });
+    });
+    setTimeout(syncHint, 200);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();

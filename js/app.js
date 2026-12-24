@@ -74,6 +74,13 @@ function setTab(tab) {
   if (typeof updateNavSlidingPill === 'function') requestAnimationFrame(updateNavSlidingPill);
   if (typeof runStaggerReveal === 'function' && activePanel) runStaggerReveal(activePanel);
   if (window.lucide) lucide.createIcons();
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  const activeMobBtn = document.querySelector(`#mobileNav .mnav-btn[data-tab="${tab}"]`);
+  if (activeMobBtn && typeof activeMobBtn.scrollIntoView === 'function') {
+    activeMobBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
 }
 
 const dirtyTabs = new Set(['dashboard', 'fund', 'trips', 'chores', 'roomchat', 'ai', 'zalo', 'stats', 'feedback', 'admin']);

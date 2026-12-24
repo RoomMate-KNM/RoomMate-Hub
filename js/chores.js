@@ -25,7 +25,15 @@ function buildSmartSchedule(members, tasks, useAI = true, existingByKey = null) 
   });
 
   const result = [];
-  let rrCursor = 0;
+  let rrCursor = (typeof state !== 'undefined' && state && Number.isInteger(state.choreRrCursor) && state.choreRrCursor >= 0)
+    ? state.choreRrCursor
+    : 0;
+  // Nếu đã có lịch trước đó, nối tiếp ngay sau người trực gần nhất để không quay về người đầu tiên
+  const existingVals = Object.values(existingMap).filter(Boolean).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  if (existingVals.length) {
+    const lastIdx = members.findIndex(m => m.id === existingVals[0].memberId);
+    if (lastIdx >= 0) rrCursor = (lastIdx + 1) % members.length;
+  }
 
   for (let i = 0; i < 7; i++) {
     const dateStr = isoDate(i);
@@ -94,7 +102,16 @@ function buildSmartSchedule(members, tasks, useAI = true, existingByKey = null) 
         }
       }
 
-      let chosen = availableMembers[rrCursor % availableMembers.length];
+      // Xoay vòng công bằng theo danh sách thành viên (bỏ qua người bận thứ đó)
+      let chosen = availableMembers[0];
+      for (let step = 0; step < members.length; step++) {
+        const cand = members[(rrCursor + step) % members.length];
+        if (availableMembers.some(a => a.id === cand.id)) {
+          chosen = cand;
+          if (!useAI) rrCursor = (rrCursor + step + 1) % members.length;
+          break;
+        }
+      }
       if (useAI) {
         let best = availableMembers[0];
         let bestPenalty = Infinity;
@@ -109,8 +126,6 @@ function buildSmartSchedule(members, tasks, useAI = true, existingByKey = null) 
           }
         });
         chosen = best;
-      } else {
-        rrCursor++;
       }
 
       loadScore[chosen.id] += task.weight;
@@ -133,6 +148,9 @@ function buildSmartSchedule(members, tasks, useAI = true, existingByKey = null) 
     }
   }
 
+  if (typeof state !== 'undefined' && state && members.length) {
+    state.choreRrCursor = rrCursor % members.length;
+  }
   return result;
 }
 

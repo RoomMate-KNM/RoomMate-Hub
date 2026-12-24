@@ -40,12 +40,25 @@ function computeAIAnalysis() {
   const topCat = sortedCats[0] || ['Chưa có', 0];
   const topPct = curTotal > 0 ? Math.round((topCat[1] / curTotal) * 100) : 0;
 
-  const memberStats = computeMemberStats(curM);
+  const curMemberStats = computeMemberStats(curM);
+  const allMemberStats = computeMemberStats('all');
   const unpaidList = state.members
-    .map(m => ({ member: m, owes: memberStats[m.id]?.owes || 0, count: memberStats[m.id]?.unpaidItems.length || 0 }))
+    .map(m => {
+      const totalOwes = allMemberStats[m.id]?.owes || 0;
+      const curOwes = curMemberStats[m.id]?.owes || 0;
+      const priorOwes = Math.max(0, totalOwes - curOwes);
+      return {
+        member: m,
+        owes: totalOwes,
+        curOwes,
+        priorOwes,
+        count: allMemberStats[m.id]?.unpaidItems.length || 0
+      };
+    })
     .filter(x => x.owes > 0)
     .sort((a, b) => b.owes - a.owes);
   const totalUnpaid = unpaidList.reduce((s, x) => s + x.owes, 0);
+  const priorUnpaidTotal = unpaidList.reduce((s, x) => s + x.priorOwes, 0);
 
   const momDelta = prevTotal > 0 ? Math.round(((curTotal - prevTotal) / prevTotal) * 100) : 0;
   const budgetPct = Math.round((curTotal / budget) * 100);
@@ -64,8 +77,9 @@ function computeAIAnalysis() {
       topCatAmount: 0,
       topPct: 0,
       momDelta: 0,
-      totalUnpaid: 0,
-      unpaidList: [],
+      totalUnpaid,
+      priorUnpaidTotal,
+      unpaidList,
       score: 100,
       statusLevel: 'good',
       verdict: 'Chưa có khoản chi nào trong tháng này. Hãy thêm khoản chi hoặc Note để AI bắt đầu phân tích.',
@@ -123,7 +137,7 @@ function computeAIAnalysis() {
   return {
     curFundTotal, curTotal, fixedTotal, variableTotal, prevTotal, budget, budgetPct, projected,
     topCat: topCat[0], topCatAmount: topCat[1], topPct,
-    momDelta, totalUnpaid, unpaidList, score, statusLevel, verdict, recs,
+    momDelta, totalUnpaid, priorUnpaidTotal, unpaidList, score, statusLevel, verdict, recs,
     noteReport,
     perPersonAvg: curTotal / (state.members.length || 1)
   };
@@ -213,7 +227,7 @@ function buildRoomContextForAI() {
   try {
     const ai = computeAIAnalysis();
     const members = (state.members || []).map(m => m.name).filter(Boolean);
-    const unpaid = (ai.unpaidList || []).map(x => `${x.member.name}: ${fmtVND(x.owes)}`);
+    const unpaid = (ai.unpaidList || []).map(x => `${x.member.name}: ${fmtVND(x.owes)}${x.priorOwes > 0 ? ` (gồm nợ cũ ${fmtVND(x.priorOwes)})` : ''}`);
     const notes = (ai.noteReport && ai.noteReport.entries ? ai.noteReport.entries : [])
       .slice(0, 6)
       .map(([n, v]) => `${n} ${fmtVND(v)}`);
@@ -223,8 +237,15 @@ function buildRoomContextForAI() {
       .slice(0, 5)
       .map(s => `${fmtDateVN(s.date)}: ${getMember(s.memberId).name} (${s.taskName}${s.done ? ', xong' : ''})`);
     const recentTrips = (state.trips || [])
-      .slice(0, 2)
-      .map(t => `${t.title || 'Chuyến đi'} ${fmtVND(t.totalAmount || 0)}`);
+      .slice(0, 3)
+      .map(t => {
+        const tripName = t.name || t.title || 'Chuyến đi';
+        const tripSum = Array.isArray(t.expenses)
+          ? t.expenses.reduce((s, e) => s + (Number(e && e.amount) || 0), 0)
+          : (Number(t.totalAmount) || 0);
+        const peopleStr = Array.isArray(t.people) && t.people.length ? ` (${t.people.join(', ')})` : '';
+        return `${tripName}${peopleStr}: ${fmtVND(tripSum)}`;
+      });
 
     const lines = [
       `=== DỮ LIỆU PHÒNG (${todayIso}) ===`,

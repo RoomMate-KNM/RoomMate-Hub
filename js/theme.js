@@ -2,8 +2,32 @@
    theme.js - Quản lý chế độ Sáng (Light Mode) / Tối (Dark Mode) & Chuyển động
    ========================================================================== */
 
+const DEVICE_THEME_KEY = 'rmh_device_theme_v1';
+
+function loadDeviceTheme() {
+  try {
+    const raw = localStorage.getItem(DEVICE_THEME_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return { ...DEFAULT_THEME, ...parsed };
+    }
+  } catch {}
+  return { ...DEFAULT_THEME };
+}
+
+function saveDeviceTheme(themeObj) {
+  try {
+    localStorage.setItem(DEVICE_THEME_KEY, JSON.stringify({
+      dark: !!(themeObj && (themeObj.dark || themeObj.darkMode)),
+      darkMode: !!(themeObj && (themeObj.dark || themeObj.darkMode)),
+      motionEnabled: themeObj ? themeObj.motionEnabled !== false : true,
+      bgColor: (themeObj && (themeObj.dark || themeObj.darkMode)) ? '#0f141b' : '#f5f7fa'
+    }));
+  } catch {}
+}
+
 function applyTheme() {
-  const t = (state && state.theme) ? state.theme : DEFAULT_THEME;
+  const t = loadDeviceTheme();
   const isDark = !!(t.dark || t.darkMode);
   const root = document.documentElement.style;
 
@@ -42,6 +66,8 @@ function applyTheme() {
 
   const headerToggle = document.getElementById('headerDarkModeToggle');
   if (headerToggle) headerToggle.checked = isDark;
+  const headerLbl = document.getElementById('headerDarkModeLabel');
+  if (headerLbl) headerLbl.textContent = isDark ? 'Tối' : 'Sáng';
 
   if (state && state.activeTab === 'stats' && typeof renderCharts === 'function') {
     renderCharts();
@@ -49,7 +75,7 @@ function applyTheme() {
 }
 
 function syncThemeControls() {
-  const t = (state && state.theme) ? state.theme : DEFAULT_THEME;
+  const t = loadDeviceTheme();
   const isDark = !!(t.dark || t.darkMode);
 
   const darkChk = document.getElementById('setDarkMode');
@@ -57,6 +83,8 @@ function syncThemeControls() {
 
   const headerToggle = document.getElementById('headerDarkModeToggle');
   if (headerToggle) headerToggle.checked = isDark;
+  const headerLbl = document.getElementById('headerDarkModeLabel');
+  if (headerLbl) headerLbl.textContent = isDark ? 'Tối' : 'Sáng';
 
   const lightBtn = document.getElementById('themeLightModeBtn');
   const darkBtn = document.getElementById('themeDarkModeBtn');
@@ -74,16 +102,19 @@ function syncThemeControls() {
 }
 
 function setDarkModeState(isDark) {
-  if (!state) return;
-  if (!state.theme) state.theme = { ...DEFAULT_THEME };
-  state.theme.dark = !!isDark;
-  state.theme.darkMode = !!isDark;
-  state.theme.bgImage = '';
-  state.theme.gradient = '';
-  state.theme.bgColor = isDark ? '#0f141b' : '#f5f7fa';
+  const cur = loadDeviceTheme();
+  const next = {
+    ...cur,
+    dark: !!isDark,
+    darkMode: !!isDark,
+    bgImage: '',
+    gradient: '',
+    bgColor: isDark ? '#0f141b' : '#f5f7fa'
+  };
+  saveDeviceTheme(next);
+  if (state) state.theme = { ...next };
   applyTheme();
   syncThemeControls();
-  saveState();
 }
 
 function initThemeEvents() {
@@ -116,10 +147,11 @@ function initThemeEvents() {
   const motionToggle = document.getElementById('setMotionEnabled');
   if (motionToggle) {
     motionToggle.onchange = (e) => {
-      if (!state.theme) state.theme = { ...DEFAULT_THEME };
-      state.theme.motionEnabled = e.target.checked;
+      const cur = loadDeviceTheme();
+      cur.motionEnabled = e.target.checked;
+      saveDeviceTheme(cur);
+      if (state) state.theme = { ...cur };
       applyTheme();
-      saveState();
       showToast(e.target.checked ? 'Đã bật hiệu ứng chuyển động.' : 'Đã chuyển sang chế độ giảm chuyển động.', 'dark');
     };
   }
