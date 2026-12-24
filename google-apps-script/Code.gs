@@ -68,7 +68,7 @@ function doPost(e) {
     const warnings = [];
     const supabaseActive = !!getSupabaseConfig_();
     const sheetOnlyLockEvents = ['private_feedback', 'sync_all', 'sync_schedule', 'monthly_fund_report'];
-    const hybridLockEvents = ['save_room', 'register_user', 'update_user_room', 'reset_user_password'];
+    const hybridLockEvents = ['save_room', 'register_user', 'update_user_room', 'reset_user_password', 'update_user_profile', 'request_join_room', 'review_join_request'];
     const needsSheetLock = sheetOnlyLockEvents.indexOf(event) !== -1 || (!supabaseActive && hybridLockEvents.indexOf(event) !== -1);
     const lock = needsSheetLock ? LockService.getScriptLock() : null;
     if (lock) lock.waitLock(15000);
@@ -106,6 +106,10 @@ function doPost(e) {
           return jsonResponse_(handleSaveRoom_(data));
         case 'get_room':
           return jsonResponse_(handleGetRoom_(data));
+        case 'request_join_room':
+          return jsonResponse_(handleRequestJoinRoom_(data));
+        case 'review_join_request':
+          return jsonResponse_(handleReviewJoinRequest_(data));
         case 'register_user':
           return jsonResponse_(handleRegisterUser_(data));
         case 'login_user':
@@ -116,6 +120,8 @@ function doPost(e) {
           return jsonResponse_(handleFindUserForReset_(data));
         case 'reset_user_password':
           return jsonResponse_(handleResetUserPassword_(data));
+        case 'update_user_profile':
+          return jsonResponse_(handleUpdateUserProfile_(data));
         case 'ai_chat':
           return jsonResponse_(handleAiChat_(data));
         default:
@@ -1043,6 +1049,7 @@ function mergeRoomStates_(serverRoom, incomingRoom, deletedIds) {
   merged.roomChatMessages = mergeArrayById_(serverRoom.roomChatMessages, incomingRoom.roomChatMessages, deletedMap).slice(-120);
   merged.history = mergeArrayById_(serverRoom.history, incomingRoom.history, deletedMap).slice(0, 60);
   merged.feedbacks = mergeArrayById_(serverRoom.feedbacks, incomingRoom.feedbacks, deletedMap).slice(0, 80);
+  merged.joinRequests = mergeArrayById_(serverRoom.joinRequests, incomingRoom.joinRequests, deletedMap).slice(0, 50);
 
   if (Array.isArray(incomingRoom.schedule) && incomingRoom.schedule.length) {
     // Gộp trạng thái đã hoàn thành (done) theo từng ngày trực nhật để không mất tích xanh của người khác
@@ -1137,11 +1144,15 @@ function getSupabaseConfig_() {
 }
 
 function supabaseRequest_(cfg, method, pathAndQuery, bodyObj, extraHeaders) {
-  const headers = Object.assign({
+  const baseHeaders = {
     'apikey': cfg.key,
-    'Authorization': 'Bearer ' + cfg.key,
     'Content-Type': 'application/json'
-  }, extraHeaders || {});
+  };
+  // Chỉ gửi Authorization: Bearer với key JWT cũ (eyJ...); key mới sb_secret_... CHỈ gửi qua header apikey theo chuẩn Supabase
+  if (cfg.key.indexOf('eyJ') === 0) {
+    baseHeaders['Authorization'] = 'Bearer ' + cfg.key;
+  }
+  const headers = Object.assign(baseHeaders, extraHeaders || {});
   const opts = {
     method: String(method || 'get').toLowerCase(),
     headers: headers,
@@ -1249,7 +1260,8 @@ function handleGetRoomSupabase_(cfg, roomCode, sinceVersion) {
     'rm_rooms?select=room_code,room_name,payment_due_day,version,members,room_state&room_code=eq.' + encodeURIComponent(roomCode) + '&limit=1'
   );
   if (!res.ok) {
-    return { ok: false, error: 'Lỗi tải phòng từ Supabase (HTTP ' + res.status + ').' };
+    const sbMsg = (res.data && (res.data.message || res.data.error || res.data.hint)) || String(res.raw || '').slice(0, 180);
+    return { ok: false, error: 'Lỗi tải phòng từ Supabase (HTTP ' + res.status + (sbMsg ? ': ' + sbMsg : '') + ').' };
   }
   const rows = Array.isArray(res.data) ? res.data : [];
   if (!rows.length) {
@@ -1453,7 +1465,6 @@ function handleSaveRoom_(data) {
   if (!roomCode || roomCode === 'DEFAULT') {
     return { ok: false, error: 'Mã phòng không hợp lệ.' };
   }
-  const sheet = ensureRoomsSheetColumns_();
   const baseVersion = Number(data.baseVersion || 0);
   const updatedBy = String(data.updatedBy || '').trim();
   const deletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
@@ -1492,6 +1503,7 @@ function handleSaveRoom_(data) {
     return handleSaveRoomSupabase_(sb, roomCode, incomingRoom, baseVersion, updatedBy, deletedIds, !!(data.roomState && typeof data.roomState === 'object'));
   }
 
+  const sheet = ensureRoomsSheetColumns_();
   const nowStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss');
   const values = sheet.getDataRange().getValues();
 
@@ -1606,6 +1618,217 @@ function handleGetRoom_(data) {
     }
   }
   return { ok: false, error: 'Không tìm thấy mã phòng ' + roomCode + ' trên Google Sheet.' };
+}
+
+
+function isActorOwnerOrDeputy_(roomObj, actor) {
+  if (!roomObj || !Array.isArray(roomObj.members) || !roomObj.members.length || !actor) return false;
+  const aId = String(actor.userId || actor.id || '').trim();
+  const aPhone = normalizePhoneServer_(actor.phone || '');
+  if (!aId && !aPhone) return false;
+
+  const owner = (roomObj.ownerMemberId && roomObj.members.find(function (m) { return m.id === roomObj.ownerMemberId; }))
+    || roomObj.members[0];
+  const deputy = (roomObj.deputyMemberId && roomObj.deputyMemberId !== (owner && owner.id))
+    ? roomObj.members.find(function (m) { return m.id === roomObj.deputyMemberId; })
+    : null;
+
+  function matches(m) {
+    if (!m) return false;
+    if (aId && m.userId && String(m.userId).trim() === aId) return true;
+    const mPhone = normalizePhoneServer_(m.phone || '');
+    return !!(aPhone && mPhone && mPhone === aPhone);
+  }
+  return matches(owner) || matches(deputy);
+}
+
+function handleRequestJoinRoom_(data) {
+  const roomCode = normalizeRoomCode_(data.roomCode);
+  const user = (data && data.user && typeof data.user === 'object') ? data.user : null;
+  if (!roomCode || roomCode === 'DEFAULT' || !user || (!user.id && !user.phone)) {
+    return { ok: false, error: 'Thiếu mã phòng hoặc thông tin người dùng.' };
+  }
+
+  const getRes = handleGetRoom_({ roomCode: roomCode, sinceVersion: 0 });
+  if (!getRes || !getRes.ok || !getRes.room) {
+    return { ok: false, error: (getRes && getRes.error) || ('Không tìm thấy mã phòng ' + roomCode + '.') };
+  }
+
+  const room = getRes.room;
+  const serverVersion = Number(getRes.version || room.version || 1);
+  const uId = String(user.id || '').trim();
+  const uPhone = normalizePhoneServer_(user.phone || '');
+  const uName = String(user.name || 'Thành viên').trim();
+  const uEmail = String(user.email || '').trim().toLowerCase();
+
+  const members = Array.isArray(room.members) ? room.members : [];
+  const alreadyMember = members.some(function (m) {
+    return (uId && m.userId === uId) || (uPhone && normalizePhoneServer_(m.phone) === uPhone);
+  });
+  if (alreadyMember) {
+    return { ok: true, status: 'already_member', storage: getRes.storage || 'sheets', version: serverVersion, room: room };
+  }
+
+  const requireApproval = room.requireJoinApproval !== false;
+  if (!requireApproval) {
+    const newMember = {
+      id: 'm_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      userId: uId || uPhone,
+      name: uName,
+      phone: uPhone,
+      email: uEmail,
+      busyDays: [],
+      qrImage: ''
+    };
+    room.members = members.concat([newMember]);
+    if (!Array.isArray(room.history)) room.history = [];
+    room.history.unshift({
+      id: 'h_' + Date.now(),
+      time: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm • dd/MM'),
+      text: uName + ' đã tham gia phòng qua mã mời ' + roomCode + '.'
+    });
+    const saveRes = handleSaveRoom_({
+      roomCode: roomCode,
+      baseVersion: serverVersion,
+      updatedBy: uName,
+      roomState: room
+    });
+    if (!saveRes.ok) return saveRes;
+    handleUpdateUserRoom_({ userId: uId, phone: uPhone, roomCode: roomCode });
+    return { ok: true, status: 'joined', storage: saveRes.storage || 'sheets', version: saveRes.version, room: saveRes.room || room };
+  }
+
+  const reqs = Array.isArray(room.joinRequests) ? room.joinRequests : [];
+  const existingReq = reqs.find(function (r) {
+    return r && ((uId && r.userId === uId) || (uPhone && normalizePhoneServer_(r.phone) === uPhone));
+  });
+  if (existingReq) {
+    return {
+      ok: true,
+      status: 'pending',
+      alreadyRequested: true,
+      storage: getRes.storage || 'sheets',
+      roomCode: roomCode,
+      roomName: room.roomName || 'Phòng của tôi',
+      requestId: existingReq.id
+    };
+  }
+
+  const newReq = {
+    id: 'jr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    userId: uId || uPhone,
+    name: uName,
+    phone: uPhone,
+    email: uEmail,
+    requestedAt: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM/yyyy'),
+    status: 'pending'
+  };
+  room.joinRequests = [newReq].concat(reqs).slice(0, 50);
+
+  const saveRes = handleSaveRoom_({
+    roomCode: roomCode,
+    baseVersion: serverVersion,
+    updatedBy: uName,
+    roomState: room
+  });
+  if (!saveRes.ok) return saveRes;
+
+  return {
+    ok: true,
+    status: 'pending',
+    alreadyRequested: false,
+    storage: saveRes.storage || 'sheets',
+    roomCode: roomCode,
+    roomName: room.roomName || 'Phòng của tôi',
+    requestId: newReq.id
+  };
+}
+
+function handleReviewJoinRequest_(data) {
+  const roomCode = normalizeRoomCode_(data.roomCode);
+  const requestId = String(data.requestId || '').trim();
+  const action = String(data.action || '').trim().toLowerCase();
+  const actor = (data && data.actor && typeof data.actor === 'object') ? data.actor : null;
+
+  if (!roomCode || !requestId || (action !== 'approve' && action !== 'reject')) {
+    return { ok: false, error: 'Yêu cầu duyệt không hợp lệ.' };
+  }
+
+  const getRes = handleGetRoom_({ roomCode: roomCode, sinceVersion: 0 });
+  if (!getRes || !getRes.ok || !getRes.room) {
+    return { ok: false, error: (getRes && getRes.error) || 'Không tìm thấy phòng.' };
+  }
+
+  const room = getRes.room;
+  const serverVersion = Number(getRes.version || room.version || 1);
+
+  if (!isActorOwnerOrDeputy_(room, actor)) {
+    return { ok: false, error: 'Chỉ Chủ phòng hoặc Phó phòng mới có quyền duyệt thành viên tham gia.' };
+  }
+
+  const reqs = Array.isArray(room.joinRequests) ? room.joinRequests : [];
+  const target = reqs.find(function (r) { return r && String(r.id) === requestId; });
+  if (!target) {
+    return { ok: false, error: 'Yêu cầu này đã được xử lý hoặc không còn tồn tại.' };
+  }
+
+  room.joinRequests = reqs.filter(function (r) { return r && String(r.id) !== requestId; });
+  const nowStamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm • dd/MM');
+  const actorName = String((actor && actor.name) || 'Chủ/Phó phòng').trim();
+  if (!Array.isArray(room.history)) room.history = [];
+
+  if (action === 'approve') {
+    const members = Array.isArray(room.members) ? room.members : [];
+    const tPhone = normalizePhoneServer_(target.phone || '');
+    const exists = members.some(function (m) {
+      return (target.userId && m.userId === target.userId) || (tPhone && normalizePhoneServer_(m.phone) === tPhone);
+    });
+    if (!exists) {
+      members.push({
+        id: 'm_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        userId: target.userId || tPhone,
+        name: target.name || 'Thành viên mới',
+        phone: tPhone,
+        email: target.email || '',
+        busyDays: [],
+        qrImage: ''
+      });
+      room.members = members;
+    }
+    room.history.unshift({
+      id: 'h_' + Date.now(),
+      time: nowStamp,
+      text: actorName + ' đã duyệt ' + (target.name || 'thành viên mới') + ' gia nhập phòng.'
+    });
+  } else {
+    room.history.unshift({
+      id: 'h_' + Date.now(),
+      time: nowStamp,
+      text: actorName + ' đã từ chối yêu cầu tham gia của ' + (target.name || 'người dùng') + '.'
+    });
+  }
+
+  const saveRes = handleSaveRoom_({
+    roomCode: roomCode,
+    baseVersion: serverVersion,
+    updatedBy: actorName,
+    deletedIds: [requestId],
+    roomState: room
+  });
+  if (!saveRes.ok) return saveRes;
+
+  if (action === 'approve') {
+    handleUpdateUserRoom_({ userId: target.userId || '', phone: target.phone || '', roomCode: roomCode });
+  }
+
+  return {
+    ok: true,
+    action: action,
+    storage: saveRes.storage || 'sheets',
+    version: saveRes.version,
+    approvedUser: action === 'approve' ? { name: target.name, phone: target.phone } : null,
+    room: saveRes.room || room
+  };
 }
 
 // ============================================================================
@@ -1794,6 +2017,101 @@ function handleResetUserPassword_(data) {
     }
   }
   return { ok: false, error: 'Không tìm thấy tài khoản để đặt lại mật khẩu.' };
+}
+
+
+function handleUpdateUserProfile_(data) {
+  const userId = String(data.userId || '').trim();
+  const oldPhone = normalizePhoneServer_(data.oldPhone || '');
+  const newName = String(data.name || '').trim();
+  const newPhone = normalizePhoneServer_(data.phone || '');
+  const newEmail = String(data.email || '').trim().toLowerCase();
+  const otpEmail = String(data.otpEmail || '').trim().toLowerCase();
+  const otpCode = String(data.otpCode || '').trim();
+
+  if (!newName || !newPhone) {
+    return { ok: false, error: 'Thiếu họ tên hoặc số điện thoại hợp lệ.' };
+  }
+  if (!otpEmail || !/^\d{6}$/.test(otpCode)) {
+    return { ok: false, error: 'Bắt buộc nhập đủ 6 chữ số OTP gửi về Gmail để xác thực thay đổi.' };
+  }
+
+  // Xác thực mã OTP trên server (chống bỏ qua từ trình duyệt)
+  const otpRes = handleVerifyEmailOtp_({ email: otpEmail, code: otpCode });
+  if (!otpRes || !otpRes.ok || !otpRes.verified) {
+    return { ok: false, error: (otpRes && otpRes.error) || 'Mã OTP không đúng hoặc đã hết hạn.' };
+  }
+
+  const sb = getSupabaseConfig_();
+  if (sb) {
+    // Kiểm tra trùng SĐT mới với tài khoản khác
+    if (newPhone && newPhone !== oldPhone) {
+      const dupP = supabaseRequest_(sb, 'get', 'rm_users?select=id&phone=eq.' + encodeURIComponent(newPhone) + '&limit=1');
+      if (dupP.ok && Array.isArray(dupP.data) && dupP.data.length && String(dupP.data[0].id) !== userId) {
+        return { ok: false, error: 'Số điện thoại mới đã được tài khoản khác sử dụng.' };
+      }
+    }
+    if (newEmail) {
+      const dupE = supabaseRequest_(sb, 'get', 'rm_users?select=id&email=ilike.' + encodeURIComponent(newEmail) + '&limit=1');
+      if (dupE.ok && Array.isArray(dupE.data) && dupE.data.length && String(dupE.data[0].id) !== userId) {
+        return { ok: false, error: 'Email này đã được đăng ký cho tài khoản khác.' };
+      }
+    }
+
+    const filter = userId
+      ? ('id=eq.' + encodeURIComponent(userId))
+      : ('phone=eq.' + encodeURIComponent(oldPhone));
+    const patch = supabaseRequest_(sb, 'patch', 'rm_users?' + filter, {
+      name: newName,
+      phone: newPhone,
+      email: newEmail || null,
+      email_verified: !!newEmail
+    }, { 'Prefer': 'return=representation' });
+    if (!patch.ok) {
+      return { ok: false, error: 'Lỗi cập nhật tài khoản trên Supabase (HTTP ' + patch.status + ').' };
+    }
+    return {
+      ok: true,
+      storage: 'supabase',
+      verified: true,
+      user: { id: userId, name: newName, phone: newPhone, email: newEmail, emailVerified: !!newEmail }
+    };
+  }
+
+  // Fallback Google Sheet Users
+  const sheet = getOrCreateSheet_('Users', USERS_HEADERS, '#0f172a');
+  const values = sheet.getDataRange().getValues();
+  let targetRow = -1;
+  for (let i = 1; i < values.length; i++) {
+    const rId = String(values[i][0] || '').trim();
+    const rPhone = normalizePhoneServer_(values[i][2]);
+    const rEmail = String(values[i][3] || '').trim().toLowerCase();
+    const isTarget = (userId && rId === userId) || (oldPhone && rPhone === oldPhone);
+    if (isTarget) {
+      targetRow = i + 1;
+      continue;
+    }
+    if (newPhone && rPhone === newPhone) {
+      return { ok: false, error: 'Số điện thoại mới đã được tài khoản khác sử dụng.' };
+    }
+    if (newEmail && rEmail && rEmail === newEmail) {
+      return { ok: false, error: 'Email này đã được đăng ký cho tài khoản khác.' };
+    }
+  }
+  if (targetRow !== -1) {
+    sheet.getRange(targetRow, 2, 1, 4).setValues([[
+      sanitizeSheetCell_(newName),
+      "'" + newPhone,
+      sanitizeSheetCell_(newEmail),
+      newEmail ? 'YES' : 'NO'
+    ]]);
+  }
+  return {
+    ok: true,
+    storage: 'sheets',
+    verified: true,
+    user: { id: userId, name: newName, phone: newPhone, email: newEmail, emailVerified: !!newEmail }
+  };
 }
 
 // ============================================================================

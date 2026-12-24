@@ -12,6 +12,19 @@ function renderHeaderMeta() {
   document.getElementById('sidebarUserPhone').textContent = currentUser ? currentUser.phone : '';
   const avatarEl = document.getElementById('sidebarUserAvatar');
   if (avatarEl) avatarEl.textContent = currentUser ? getInitials(currentUser.name) : '?';
+  const pendingCount = (typeof canCurrentUserApproveMembers === 'function' && canCurrentUserApproveMembers() && Array.isArray(state.joinRequests))
+    ? state.joinRequests.length
+    : 0;
+  const deskMemBtn = document.getElementById('openMembersBtnDesktop');
+  if (deskMemBtn) {
+    deskMemBtn.innerHTML = pendingCount > 0
+      ? `Thành viên <span class="ml-1 inline-flex items-center justify-center px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-bold">${pendingCount}</span>`
+      : 'Thành viên';
+  }
+  const mobBadge = document.getElementById('mobileMemberBadge');
+  if (mobBadge) {
+    mobBadge.textContent = pendingCount > 0 ? `${state.members.length} (+${pendingCount})` : String(state.members.length);
+  }
   if (typeof updateAdminNavVisibility === 'function') updateAdminNavVisibility();
 }
 

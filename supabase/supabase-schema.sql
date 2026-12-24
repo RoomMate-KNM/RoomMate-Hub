@@ -59,3 +59,6 @@ ALTER TABLE public.rm_rooms ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.rm_users FROM anon, authenticated;
 REVOKE ALL ON TABLE public.rm_rooms FROM anon, authenticated;
+
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE public.rm_users, public.rm_rooms TO service_role;

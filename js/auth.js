@@ -270,6 +270,57 @@ function syncUserRoomCodeToCloud(user) {
   });
 }
 
+async function reviewJoinRequestOnCloud(requestId, action) {
+  if (!currentUser || !state || !state.roomCode) return { ok: false, error: 'Chưa xác định phòng.' };
+  const res = await callCloudAuthApi({
+    event: 'review_join_request',
+    roomCode: state.roomCode,
+    requestId,
+    action,
+    actor: {
+      userId: currentUser.id || '',
+      phone: currentUser.phone || '',
+      name: currentUser.name || ''
+    }
+  });
+  if (res && res.ok && res.room && typeof applyCloudRoomToLocal === 'function') {
+    applyCloudRoomToLocal(res.room, { preserveUiState: true });
+    if (typeof syncScheduleAfterChange === 'function' && action === 'approve') {
+      syncScheduleAfterChange();
+      saveState();
+    }
+    renderAll();
+    if (typeof renderMembersModal === 'function') renderMembersModal();
+  }
+  return res;
+}
+
+function finalizeSwitchToApprovedRoom(cloudRoom, targetCode, showNotice) {
+  const myPhone = normalizePhone(currentUser.phone);
+  const myId = currentUser.id || myPhone;
+  delete currentUser.pendingJoinRoomCode;
+  currentUser.roomCode = targetCode;
+  const acc = accounts.find(a => (currentUser.id && a.id === currentUser.id) || normalizePhone(a.phone) === myPhone);
+  if (acc) {
+    acc.roomCode = targetCode;
+    saveAccounts(accounts);
+  }
+  saveSession(currentUser);
+  syncUserRoomCodeToCloud(currentUser);
+  if (typeof applyCloudRoomToLocal === 'function') {
+    applyCloudRoomToLocal(cloudRoom, { preserveUiState: false });
+  } else {
+    state = normalizeRoomState(cloudRoom, currentUser);
+  }
+  applyTheme();
+  renderAll();
+  const joinInp = document.getElementById('joinCodeInput');
+  if (joinInp) joinInp.value = '';
+  if (typeof closeModal === 'function') closeModal('inviteModal');
+  if (showNotice) showToast(`Chào mừng ${currentUser.name} đã vào phòng ${state.roomName} (${targetCode})!`, 'success');
+  return true;
+}
+
 function joinCurrentUserToRoom(code, showNotice = true) {
   if (!currentUser) return false;
   const targetCode = String(code || '').trim().toUpperCase();
@@ -278,87 +329,91 @@ function joinCurrentUserToRoom(code, showNotice = true) {
     return false;
   }
 
-  const rooms = loadRoomsMap();
-  if (!rooms[targetCode]) {
-    if (showNotice) showToast(`Đang tìm mã phòng "${targetCode}" trên Google Sheet...`, 'dark');
-    fetchRoomFromCloud(targetCode).then(cloudRoom => {
-      if (!cloudRoom) {
-        if (showNotice) {
-          showToast(`Mã phòng "${targetCode}" chưa có trên Google Sheet. Hãy nhờ chủ phòng bấm "Mời QR" trước.`, 'error');
-        }
-        return;
-      }
-      const nextRooms = loadRoomsMap();
-      const imported = Array.isArray(cloudRoom.expenses)
-        ? normalizeRoomState({ ...cloudRoom, roomCode: targetCode }, currentUser)
-        : createDefaultState(null, targetCode);
-      imported.roomName = cloudRoom.roomName || imported.roomName || 'Phòng của tôi';
-      imported.paymentDueDay = cloudRoom.paymentDueDay || imported.paymentDueDay || 5;
-      if (cloudRoom.monthlyBudget) imported.monthlyBudget = Number(cloudRoom.monthlyBudget) || 1500000;
-      if (Array.isArray(cloudRoom.members)) imported.members = cloudRoom.members;
-      imported.version = Number(cloudRoom.version || 1);
-      const cloudOwner = (cloudRoom.ownerMemberId && imported.members.find(m => m.id === cloudRoom.ownerMemberId))
-        || imported.members[0]
-        || null;
-      if (cloudOwner) {
-        imported.ownerMemberId = cloudOwner.id;
-        if (cloudOwner.phone) imported.feedbackAdmin.ownerPhone = normalizePhone(cloudOwner.phone);
-        if (cloudOwner.email) imported.feedbackAdmin.ownerEmail = cloudOwner.email;
-      }
-      nextRooms[targetCode] = imported;
-      saveRoomsMap(nextRooms);
-      if (joinCurrentUserToRoom(targetCode, showNotice)) {
-        const joinInp = document.getElementById('joinCodeInput');
-        if (joinInp) joinInp.value = '';
-        if (typeof closeModal === 'function') closeModal('inviteModal');
-      }
-    });
-    return false;
-  }
-
-  // Switch active room to targetCode
-  state = normalizeRoomState(rooms[targetCode], currentUser);
-  currentUser.roomCode = targetCode;
   const myPhone = normalizePhone(currentUser.phone);
   const myId = currentUser.id || myPhone;
-  const acc = accounts.find(a => (currentUser.id && a.id === currentUser.id) || normalizePhone(a.phone) === myPhone);
-  if (acc) {
-    acc.roomCode = targetCode;
-    saveAccounts(accounts);
-  }
-  saveSession(currentUser);
-  syncUserRoomCodeToCloud(currentUser);
-
-  const exists = state.members.find(
+  const rooms = loadRoomsMap();
+  const localRoom = rooms[targetCode];
+  const alreadyLocalMember = !!(localRoom && Array.isArray(localRoom.members) && localRoom.members.some(
     m => (m.userId && m.userId === myId) || (myPhone && normalizePhone(m.phone) === myPhone)
-  );
-  if (exists) {
-    if (exists.name !== currentUser.name) exists.name = currentUser.name;
-    saveState();
-    applyTheme();
-    renderAll();
-    if (showNotice) showToast(`${currentUser.name} đã có mặt trong nhóm ${state.roomName} (${targetCode})!`, 'dark');
+  ));
+
+  // Nếu người dùng đã là thành viên phòng này sẵn -> chuyển phòng ngay
+  if (alreadyLocalMember) {
+    finalizeSwitchToApprovedRoom(localRoom, targetCode, showNotice);
     return true;
   }
 
-  state.members.push({
-    id: generateUid('m'),
-    userId: myId,
-    name: currentUser.name,
-    phone: currentUser.phone,
-    email: currentUser.email || '',
-    busyDays: [],
-    qrImage: ''
+  // Luồng trực tuyến qua Supabase/Apps Script: gửi yêu cầu chờ Chủ phòng / Phó phòng duyệt
+  if (showNotice) showToast(`Đang gửi yêu cầu tham gia phòng "${targetCode}"...`, 'dark');
+  callCloudAuthApi({
+    event: 'request_join_room',
+    roomCode: targetCode,
+    user: {
+      id: myId,
+      name: currentUser.name,
+      phone: currentUser.phone,
+      email: currentUser.email || ''
+    }
+  }).then(res => {
+    if (res && res.ok) {
+      if (res.status === 'already_member' || res.status === 'joined') {
+        finalizeSwitchToApprovedRoom(res.room, targetCode, showNotice);
+        return;
+      }
+      if (res.status === 'pending') {
+        currentUser.pendingJoinRoomCode = targetCode;
+        saveSession(currentUser);
+        const joinInp = document.getElementById('joinCodeInput');
+        if (joinInp) joinInp.value = '';
+        if (typeof closeModal === 'function') closeModal('inviteModal');
+        showToast(
+          res.alreadyRequested
+            ? `Bạn đã gửi yêu cầu vào phòng ${res.roomName || targetCode} rồi. Vui lòng chờ Chủ phòng hoặc Phó phòng duyệt!`
+            : `Đã gửi yêu cầu vào phòng ${res.roomName || targetCode}! Vui lòng chờ Chủ phòng hoặc Phó phòng duyệt.`,
+          'success'
+        );
+        return;
+      }
+    }
+
+    // Fallback cục bộ nếu mất mạng và phòng có sẵn trên cùng thiết bị
+    if (res && res.offline && localRoom) {
+      if (localRoom.requireJoinApproval !== false) {
+        if (!Array.isArray(localRoom.joinRequests)) localRoom.joinRequests = [];
+        if (!localRoom.joinRequests.some(r => (r.userId === myId) || (myPhone && normalizePhone(r.phone) === myPhone))) {
+          localRoom.joinRequests.unshift({
+            id: generateUid('jr'),
+            userId: myId,
+            name: currentUser.name,
+            phone: currentUser.phone,
+            email: currentUser.email || '',
+            requestedAt: 'Vừa gửi',
+            status: 'pending'
+          });
+          rooms[targetCode] = localRoom;
+          saveRoomsMap(rooms);
+        }
+        showToast(`Đã gửi yêu cầu vào phòng ${localRoom.roomName} — đang chờ Chủ phòng/Phó phòng duyệt.`, 'success');
+        return;
+      }
+      localRoom.members.push({
+        id: generateUid('m'),
+        userId: myId,
+        name: currentUser.name,
+        phone: currentUser.phone,
+        email: currentUser.email || '',
+        busyDays: [],
+        qrImage: ''
+      });
+      finalizeSwitchToApprovedRoom(localRoom, targetCode, showNotice);
+      return;
+    }
+
+    if (showNotice) {
+      showToast((res && res.error) || `Không tìm thấy mã phòng "${targetCode}". Hãy nhờ chủ phòng mở "Mời QR" trước.`, 'error');
+    }
   });
-  if (typeof syncScheduleAfterChange === 'function') {
-    syncScheduleAfterChange();
-  }
-  logHistory(`${currentUser.name} (${currentUser.phone}) đã tham gia phòng qua mã mời ${targetCode}.`);
-  saveState();
-  applyTheme();
-  renderAll();
-  showToast(`Chào mừng ${currentUser.name} đã gia nhập ${state.roomName}!`, 'success');
-  return true;
+  return false;
 }
 
 function initAuthEvents() {

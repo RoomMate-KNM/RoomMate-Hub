@@ -153,6 +153,8 @@ function normalizeRoomState(parsed, ownerUser = null) {
   }
   if (!Array.isArray(parsed.history)) parsed.history = [];
   if (typeof parsed.deputyMemberId !== 'string') parsed.deputyMemberId = '';
+  if (typeof parsed.requireJoinApproval !== 'boolean') parsed.requireJoinApproval = true;
+  if (!Array.isArray(parsed.joinRequests)) parsed.joinRequests = [];
   if (parsed.deputyMemberId && (parsed.deputyMemberId === parsed.ownerMemberId || !parsed.members.some(m => m.id === parsed.deputyMemberId))) {
     parsed.deputyMemberId = '';
   }
@@ -270,6 +272,8 @@ function createDefaultState(ownerUser = null, forcedCode = '') {
     version: 0,
     ownerMemberId: members[0] ? members[0].id : '',
     deputyMemberId: '',
+    requireJoinApproval: true,
+    joinRequests: [],
     monthlyBudget: 1500000,
     paymentDueDay: 5,
     webhookUrl: (typeof APPS_SCRIPT_URL !== 'undefined' ? APPS_SCRIPT_URL.trim() : ''),
@@ -454,9 +458,43 @@ function scheduleCloudRoomSync() {
   }, 1200);
 }
 
+async function checkPendingJoinApproval() {
+  if (!currentUser || !currentUser.pendingJoinRoomCode || typeof fetchRoomFromCloud !== 'function') return false;
+  const pendingCode = String(currentUser.pendingJoinRoomCode).trim().toUpperCase();
+  try {
+    const cloudRoom = await fetchRoomFromCloud(pendingCode);
+    if (!cloudRoom || !Array.isArray(cloudRoom.members)) return false;
+    const myPhone = normalizePhone(currentUser.phone);
+    const myId = currentUser.id || myPhone;
+    const approved = cloudRoom.members.some(
+      m => (m.userId && m.userId === myId) || (myPhone && normalizePhone(m.phone) === myPhone)
+    );
+    if (approved) {
+      delete currentUser.pendingJoinRoomCode;
+      currentUser.roomCode = pendingCode;
+      const acc = accounts.find(a => (currentUser.id && a.id === currentUser.id) || normalizePhone(a.phone) === myPhone);
+      if (acc) { acc.roomCode = pendingCode; saveAccounts(accounts); }
+      saveSession(currentUser);
+      applyCloudRoomToLocal(cloudRoom, { preserveUiState: false });
+      applyTheme();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') {
+        showToast(`Chủ/Phó phòng đã duyệt! Chào mừng bạn vào phòng ${state.roomName} (${pendingCode})!`, 'success');
+      }
+      if (typeof triggerConfetti === 'function') triggerConfetti();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 async function pullRoomFromCloudIfNewer(silent = true) {
   if (!currentUser || !state || !state.roomCode || cloudSyncInFlight || isApplyingCloudSync) return false;
   if (typeof fetchRoomFromCloud !== 'function') return false;
+  if (currentUser.pendingJoinRoomCode) {
+    const switched = await checkPendingJoinApproval();
+    if (switched) return true;
+  }
   try {
     const res = await fetchRoomFromCloud(state.roomCode, Number(state.version || 0), { returnMeta: true });
     if (!res || !res.ok || res.unchanged || !res.room) return false;
@@ -638,6 +676,10 @@ function isCurrentUserRoomDeputy() {
   if (currentUser.id && dep.userId && dep.userId === currentUser.id) return true;
   const myPhone = normalizePhone(currentUser.phone);
   return !!(myPhone && normalizePhone(dep.phone) === myPhone);
+}
+
+function canCurrentUserApproveMembers() {
+  return isCurrentUserRoomOwner() || isCurrentUserRoomDeputy();
 }
 
 function canCurrentUserVerifyExpense(exp) {
